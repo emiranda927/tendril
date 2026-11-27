@@ -7,7 +7,7 @@ Keep your people close. Tendril finds the texts you haven't answered, drafts eac
 - **Check-ins:** a nudge and a drafted hello when you go quiet with someone you starred.
 - **Email too (optional):** connect Gmail in Claude and Tendril drafts replies to emails waiting on you, in your email voice, learned separately from how you text. A green bubble marks a text, a red envelope an email.
 - **Learns from you:** every edit you make teaches it your voice. Settings has buttons to learn your texting and email voice again from scratch.
-- **Ask Claude:** when Tendril can't draft a reply, Ask Claude reads more of the chat, takes a line from you ("we're meeting Sunday at 2"), and drafts it.
+- **Ask Claude:** on any card (⋯ menu, or the button when there's no draft). Tell it what you know ("we're leaving from Greensboro") and it works out the reply. On your Mac it runs Claude Code, so it can search the web and knows what your Claude memory knows, and it reads up to 200 messages of the chat. It can only read; nothing sends without your tap.
 - **Nothing sends without your tap,** and every send has 5 seconds to undo.
 
 ## What you need

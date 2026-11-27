@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 (2026-11-27)
+
+- Ask Claude on your Mac now runs Claude Code. It can search the web and open pages, it knows what your CLAUDE.md and Claude memory say about your people, and it reads up to 200 messages of the chat or the whole email thread. This run of Claude Code has only web tools, so it can read but never send. On your phone, Ask Claude works as before.
+- New setting `claude_cwd`: the folder Ask Claude runs Claude Code in, which picks the memory it uses. Empty means your home folder.
+
+Update steps: publish the app (UPDATE.md step 5). Optional: `python3 ~/.tendril/repo/install.py set claude_cwd <folder>` if your Claude Code memory lives in a project folder.
+
 ## 1.3.4 (2026-11-27)
 
 - Fixed: a scan cut off by an app reload stayed "running" forever, showing "Drafting email 1 of 8" with Scan now greyed out. The Mac app now clears it, and the phone stops showing it after 5 minutes.
