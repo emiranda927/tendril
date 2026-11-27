@@ -1443,7 +1443,7 @@ async function askClaude(c) {
         const r = await run([BASE + "/tendril/find_chat.py", "--guid", c.chat_guid, "--n", cli ? "200" : "60"]);
         try { const longer = JSON.parse(r.out); if (longer.length > messages.length) messages = longer; } catch {}
       }
-      if (isEmail(c) && c.thread_id) try {   // the whole email thread, not just the last three
+      if (isEmail(c) && c.thread_id) try {   // read the whole email thread, up to 12 messages
         const me = gnorm(await myAddress()), full = await gmail("get_thread", { threadId: c.thread_id, messageFormat: "PLAIN_TEXT" });
         const all = (full.messages || []).slice(-12).map(m => ({ from: gnorm(m.sender) === me ? "You" : m.sender, me: gnorm(m.sender) === me, at: isoAt(m.date), text: cleanEmail(m.plaintextBody || "").slice(0, 4000) }));
         if (all.length) messages = all;
