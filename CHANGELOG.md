@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 (2026-11-27)
+
+- Promises and Handled are one tab now: open promises first, what you handled in the last two days below.
+- New Settings tab: your texting and email voice, sending, menu bar count, morning notification and keyboard shortcuts. These moved out of People.
+- New: **Learn my texting voice** (Settings, in the Mac app) relearns how you text from the last six months of Messages, about 5 minutes. It used to need Claude Code.
+- New: **Ask Claude** on any card without a draft. Claude reads the last 60 messages with that person (on the Mac) plus anything you tell it, then drafts the reply onto the card. On your phone it uses the messages already on the card.
+- Fixed: drafting from a phone could fail because the Mac's settings weren't loaded there.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.2.1 (2026-11-27)
 
 - When learning your email voice or checking Gmail fails, the reason now stays on the Email voice row under People, instead of a notice that disappears.

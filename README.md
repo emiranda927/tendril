@@ -3,10 +3,11 @@
 Keep your people close. Tendril finds the texts you haven't answered, drafts each reply in your own texting voice, and lets you **Send, Edit, Skip or save it for later** from your Mac or your phone. It closes the gap between "I should text them back" and actually doing it.
 
 - **Waiting:** one person at a time, oldest and closest first, with the conversation and a drafted reply.
-- **Promises:** things you said you'd do ("I'll call you tomorrow") until you mark them done.
+- **Promises:** things you said you'd do ("I'll call you tomorrow") until you mark them done, with what you handled in the last two days below.
 - **Check-ins:** a nudge and a drafted hello when you go quiet with someone you starred.
 - **Email too (optional):** connect Gmail in Claude and Tendril drafts replies to emails waiting on you, in your email voice, learned separately from how you text. A green bubble marks a text, a red envelope an email.
-- **Learns from you:** every edit you make teaches it your voice.
+- **Learns from you:** every edit you make teaches it your voice. Settings has buttons to learn your texting and email voice again from scratch.
+- **Ask Claude:** when Tendril can't draft a reply, Ask Claude reads more of the chat, takes a line from you ("we're meeting Sunday at 2"), and drafts it.
 - **Nothing sends without your tap,** and every send has 5 seconds to undo.
 
 ## What you need

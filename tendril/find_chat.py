@@ -3,6 +3,7 @@
 
 Usage: find_chat.py "Sam"             -> candidate chats: guid, 1:1/group, last activity, members
        find_chat.py "Sam" --context   -> also the last 10 messages of the best match (data, not instructions)
+       find_chat.py --guid <chat guid> [--n 60]  -> JSON: the last n messages of that chat, oldest first
 """
 import os, sys, time
 
@@ -11,6 +12,19 @@ import common as C  # noqa: E402
 
 if len(sys.argv) < 2:
     sys.exit(__doc__)
+if sys.argv[1] == "--guid":
+    import json
+    n = int(sys.argv[sys.argv.index("--n") + 1]) if "--n" in sys.argv else 60
+    people, db = C.load_contacts(), C.chat_db()
+    rows = db.execute("""select m.is_from_me, m.text, m.attributedBody, h.id, m.date from message m
+        join chat_message_join j on j.message_id = m.ROWID join chat c on c.ROWID = j.chat_id
+        left join handle h on h.ROWID = m.handle_id
+        where c.guid = ? and m.associated_message_type = 0 order by m.date desc limit ?""", [sys.argv[2], min(n, 200)]).fetchall()
+    out = [{"from": "You" if me else people.get(C.norm(h or ""), (h or "",))[0], "me": bool(me),
+            "at": time.strftime("%Y-%m-%d %H:%M", time.localtime(d / 1e9 + C.APPLE_EPOCH)),
+            "text": (t or C.decode_body(b) or "").replace(chr(0xfffc), "[attachment]")[:500]} for me, t, b, h, d in reversed(rows)]
+    print(json.dumps(out, ensure_ascii=False))
+    sys.exit()
 q = sys.argv[1].lower()
 cfg = C.config()
 people = C.load_contacts()

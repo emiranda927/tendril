@@ -96,7 +96,7 @@ Tell them, as numbered steps:
 4. **Try it:** pick a card, tap **Send**, and watch it move to the outbox and then "Sent".
 5. **Star** the people they want to stay close to under **People**.
 6. **Scan now** (top of the app) looks for new texts any time. The first time, it asks to let Tendril use Claude for drafting; click Allow.
-7. **Email (optional).** If they use Gmail: connect Gmail in Claude (Settings, Connectors). Then in the Tendril Mac app open **People**, find **Email voice** under This Mac and click **Learn my email voice**, and allow Gmail when asked. It reads up to 120 emails they sent and takes about 3 minutes. After that, Scan now also drafts replies to emails waiting on them, marked with a red envelope; texts keep the green bubble.
+7. **Email (optional).** If they use Gmail: connect Gmail in Claude (Settings, Connectors). Then in the Tendril Mac app open **Settings** and click **Learn my email voice**, and allow Gmail when asked. It reads up to 120 emails they sent and takes about 3 minutes. After that, Scan now also drafts replies to emails waiting on them, marked with a red envelope; texts keep the green bubble.
 
 Then tell them how updates work: when a new version is ready, Tendril shows "Tendril x.y is ready". They open Claude Code and say "update Tendril".
 
