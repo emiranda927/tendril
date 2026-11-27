@@ -939,7 +939,8 @@ async function runQuickScan() {
       const c = cards.get(w.id);
       if (c && c.hours_waiting !== w.hours_waiting && c.status === "open") await save(c.id, { hours_waiting: w.hours_waiting }).catch(() => {});
     }
-    const fresh = found.waiting.filter(w => !cards.has(w.id)).slice(0, 8);
+    // newest first; a card of any status (including "dismissed": reviewed, no reply needed) means it was already handled
+    const fresh = found.waiting.filter(w => !cards.has(w.id)).sort((a, b) => a.hours_waiting - b.hours_waiting).slice(0, 12);
     let voice = "", examples = "";
     if (fresh.length) {
       try { voice = await desktop.fs.readFile(home + "/.tendril/data/voice.md", "utf8"); } catch {}
@@ -953,7 +954,11 @@ async function runQuickScan() {
       let d;
       try { d = await draftOne(w, voice, examples, tmp); }
       catch (e) { if (e?.code === "not_granted") throw new Error("Claude wasn’t allowed for Tendril"); d = { texts: [], score: null, note: "" }; }
-      if (d.skip) continue;
+      if (d.skip) {   // remember the decision, so the next scan doesn't review this thread again until a new message arrives
+        await ref.set({ kind: "reply", status: "dismissed", reason: d.reason || "", chat_guid: w.chat_guid, name: w.name,
+          decided_at: Date.now(), created_at: Date.now(), updated_at: Date.now(), source: "scan now" });
+        continue;
+      }
       const ctx = w.messages.map(({ photos, ...m }) => m);
       await ref.set({ kind: "reply", status: "open", chat_guid: w.chat_guid, name: w.name, is_group: w.is_group, lane: w.lane,
         hours_waiting: w.hours_waiting, waiting_since: w.waiting_since, context: ctx, draft: d.texts || [], score: d.score ?? null,

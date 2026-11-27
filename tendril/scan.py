@@ -140,8 +140,9 @@ def build(days, settings):
         orgs = [people.get(C.norm(h), ("", ""))[1] for h in hs]
         group = style == 43
         lane = C.lane_for(names, hs, orgs, group, len(hs), cfg)
-        if guid in muted or lane == "deny" or cid not in ever_mine or C.is_business(hs):
-            continue  # denied, big groups, strangers, businesses and short codes never surface
+        known = any(C.norm(h) in people for h in hs)
+        if guid in muted or lane == "deny" or C.is_business(hs) or (cid not in ever_mine and not known):
+            continue  # denied, big groups, businesses, short codes, and strangers (nobody in Contacts, never written to)
         texts = [m for m in msgs if m[3] == 0 and m[4].strip() and not C.OTP.search(m[4])]
         name = display or ", ".join(names) or "unknown"
         promises += promise_candidates(texts, guid, name, group)
@@ -179,7 +180,7 @@ def build(days, settings):
         if last and time.time() - last > s.get("weeks", 4) * 7 * 86400:
             drift.append({"id": f"d-{cid}-{time.strftime('%G%V')}", "chat_guid": s["guid"], "name": s.get("name", ""),
                           "last_contact": stamp(last), "weeks_quiet": int((time.time() - last) / 604800)})
-    waiting.sort(key=lambda t: -t["hours_waiting"])
+    waiting.sort(key=lambda t: t["hours_waiting"])   # newest first, so a capped run never drops what just came in
     return {"generated_at": stamp(time.time()), "waiting": waiting, "drift": drift, "promises": promises}
 
 

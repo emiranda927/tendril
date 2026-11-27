@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.6 (2026-11-27)
+
+- Fixed: new chats you hadn't written in yet (a new group with family, a first text from a contact) were skipped as if from strangers. Now only chats where nobody is in your Contacts and you've never written are skipped.
+- Fixed: Scan now started with the oldest threads and could cut the newest. Newest come first now, up to 12 per scan.
+- Fixed: threads reviewed as "no reply needed" kept coming back on every scan. That decision is now remembered until a new message arrives.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.0.5 (2026-11-27)
 
 - New: **Scan now** at the top of the app. On the Mac it scans Messages right away, closes cards you already answered, and drafts new replies in your voice. On the phone it asks your Mac to run the scan. Promises and check-ins still come from the 7:00 and 18:00 runs.

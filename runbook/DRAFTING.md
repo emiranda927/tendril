@@ -15,7 +15,8 @@ Runs at 07:00 and 18:00 as the scheduled task created during install. Fills the 
 3. **Existing cards.** `ArtifactData list` cards (limit 1000). Note each id and status, with versions.
 4. **Close what they answered.** An existing card with kind `reply` and status `open` or `snoozed` whose id is not in `run.json` waiting: `update` status `answered`, `decided_at` now (ms), pinned with `if_version`. If it had a draft, log their real reply against it: `python3 ~/.tendril/repo/tendril/learn.py answered <card id> <audience> "<draft texts joined with ' | '>"`.
 5. **New reply cards.** For each waiting thread whose id has no card (any status):
-   - Leave it out when no reply is useful: bots and businesses (also add the guid to settings `muted`), logistics already over, a group question aimed at someone else, a last message that closes the loop.
+   - When no reply is useful (bots and businesses, where you also add the guid to settings `muted`; logistics already over; a group question aimed at someone else; a last message that closes the loop), still write the card, as `{kind:"reply", status:"dismissed", reason:"<a few words>", chat_guid, name, decided_at: now ms, created_at, updated_at}`. The app hides it, and it stops this thread being reviewed again until a new message arrives (which gets a new id).
+   - Work through `waiting` in the order given (newest first).
    - Pick the audience, draft 1 to 2 texts with the skill's procedure, and score with `python3 ~/.tendril/repo/tendril/voice/score.py`. Rewrite until it passes (50+, no FAIL). Never invent facts; if a reply needs a fact the thread lacks, leave `draft` empty and say what is needed in `note`.
    - **Photos.** A message may carry `photos` (local file paths). For each one in the newest few messages, look at it as the skill describes, replace that message's "[Photo]" with "[Photo: <a few plain words>]", react to it in the draft, and drop the `photos` field (file paths never go to the database).
    - A reply code a business asked for (for example "Yes 8955") is the draft as written, `score` null.
@@ -28,7 +29,7 @@ Runs at 07:00 and 18:00 as the scheduled task created during install. Fills the 
    - Card id = the promise id: `{kind:"promise", status:"open", chat_guid, name, is_group, said, said_at: date, draft: [], priority, note: "what you owe and to whom, in one line", ...}`. For an accepted request, write the note from `asked` ("Send Josh the leadership meeting update"). A short follow-up text may go in `draft` when it helps, scored like a reply.
 7. **Check-ins.** A `drift` card still `open` whose person is no longer in `drift` (they've talked since): `update` status `answered`. For each `drift` entry with no card: a check-in draft scored like a reply, `{kind:"drift", weeks_quiet, last_contact, ...}`, priority 2.
 8. **Refresh waiting time.** For open reply cards still waiting, `update` `hours_waiting`.
-9. **Prune.** Delete cards with status sent, skipped, done, answered or stale whose `decided_at` (or `updated_at`) is over 30 days old.
+9. **Prune.** Delete cards with status sent, skipped, done, answered, dismissed or stale whose `decided_at` (or `updated_at`) is over 30 days old.
 10. **People list.** If `directory/people` is missing or its `updated_at` is over 6 hours old, write `python3 ~/.tendril/repo/tendril/scan.py people` output to it (collection `directory`, doc_id `people`) with `ArtifactData set` (via a temp file).
 11. **Write** with `ArtifactData batch` (50 per batch, pin every existing document). Save settings/main if `muted` changed.
 12. **Finish.** `rm -rf ~/.tendril/data/tmp`. Report counts only: new cards, closed, pruned, edits learned. No names or message text.
