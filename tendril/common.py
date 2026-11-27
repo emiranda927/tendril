@@ -4,6 +4,8 @@ Everything personal lives in ~/.tendril/data and ~/.tendril/config.json, never i
 """
 import glob, json, os, re, sqlite3
 
+os.umask(0o077)   # everything Tendril writes is readable by this user only
+
 HOME = os.path.expanduser("~")
 ROOT = os.environ.get("TENDRIL_HOME", os.path.join(HOME, ".tendril"))
 DATA = os.path.join(ROOT, "data")

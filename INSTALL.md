@@ -2,7 +2,7 @@
 
 The person asked to install Tendril. Walk them through it in plain words; they may not be technical. Keep each message short, tell them what you're doing, and ask only what's listed below. Expect about 20 minutes, mostly the voice setup.
 
-Set up the task list with these steps. `T` means `python3 ~/.tendril/repo/tendril`.
+Set up the task list with these steps. Run every script with its full path, as written below (for example `python3 ~/.tendril/repo/tendril/voice/extract.py 183`).
 
 ## 0. Requirements
 
@@ -39,7 +39,7 @@ Every self-test must say ok. This creates `~/.tendril/data` (private, 0700) and 
 
 ## 4. Three quick questions
 
-Get the names they text most: `python3 ~/.tendril/repo/install.py people`. Then ask with AskUserQuestion (multiSelect where noted; offer the top names as options and let them type others):
+Get the names they text most: `python3 ~/.tendril/repo/install.py people`. Then ask with AskUserQuestion. A question holds at most 4 options, so offer the top 3 names that fit plus the built-in Other, where they can type any names (separated by commas):
 
 1. "What's your first name?" (used only in notes to you and to spot when a group mentions them)
 2. "Who's your partner, if any?" (single choice, include "No partner")
@@ -59,25 +59,28 @@ Optional, only if they bring it up: names to hide from Tendril entirely go in `d
 
 Tell them: "Now I'll learn how you text, from your sent messages. Nothing leaves this Mac."
 
-1. `T/voice/extract.py 183` (six months of messages into `~/.tendril/data/corpus.jsonl`)
-2. `T/voice/pairs.py` (their real replies, and a sample of conversations in `gen-input.json`)
-3. **Comparison drafts.** Start one subagent (Agent tool, general-purpose). Give it only this job: read `~/.tendril/data/gen-input.json`; for every item write the reply a helpful assistant would draft for that text conversation (1 to 3 short texts, as a list of strings); write `~/.tendril/data/drafts.json` as `[{"pid": ..., "reply": [...]}, ...]` covering every pid; report only the count. Do not show it `voice.md`, the skill, or any of the person's real replies. These are the "default" drafts the model learns to tell apart from the person's own texts.
-4. `T/voice/model.py` (prints a cross-validated AUC; above 0.8 is good)
-5. **Write their voice rules** to `~/.tendril/data/voice.md` following `skills/tendril/voice-template.md`, using the numbers in `~/.tendril/data/profile.json` and a few of their real replies from `pairs.jsonl` as examples. Keep it to one page.
-6. Check the gate works: `T/voice/score.py --to friends "Sounds good"` should print a score.
+1. `python3 ~/.tendril/repo/tendril/voice/extract.py 183` (six months of messages into `~/.tendril/data/corpus.jsonl`; under a minute)
+2. `python3 ~/.tendril/repo/tendril/voice/pairs.py` (their real replies, and a sample of conversations in `gen-input.json`)
+3. **Comparison drafts.** Start one subagent (Agent tool, general-purpose). Give it only this job: read `~/.tendril/data/gen-input.json`; for every item write the reply a helpful assistant would draft for that text conversation (1 to 3 short texts, as a list of strings); write `~/.tendril/data/drafts.json` as `[{"pid": ..., "reply": [...]}, ...]` covering every pid; write no other files, and report only the count. Do not show it `voice.md`, the skill, or any of the person's real replies. These are the "default" drafts the model learns to tell apart from the person's own texts. If you have no subagent tool, write `drafts.json` yourself the same way, without opening `pairs.jsonl` or `corpus.jsonl` while you do it, and write no other files. Takes about a minute.
+4. `python3 ~/.tendril/repo/tendril/voice/model.py` (prints a cross-validated AUC; above 0.8 is good, under 0.7 means too few texts)
+5. **Write their voice rules:** `python3 ~/.tendril/repo/tendril/voice/rules.py`. It writes `~/.tendril/data/voice.md` from their numbers and a few of their own short replies. Read it once; if a line reads oddly, fix the wording (keep the numbers).
+6. Check the score gate: `python3 ~/.tendril/repo/tendril/voice/score.py --to friends "Sounds good"`. It prints `SCORE n/100`. Exit code 2 (a score under 50) is fine here; only a Python error is a problem.
 
 ## 6. Create their Tendril app
 
 1. Copy `~/.tendril/repo/app/page.html` into your scratchpad (the Artifact tool publishes files from the working directory or the scratchpad).
-2. Publish it with the Artifact tool: `icon` "leaf", `title` "Tendril", and
+2. Publish it with the Artifact tool (a new artifact, so no `url`): `icon` "leaf", and
    `capabilities` = `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}, "desktop": {}}`.
 3. Save the link: `python3 ~/.tendril/repo/install.py set artifact_url "<the link>"`.
-4. Seed it with ArtifactData: `set` settings/main `{"starred": [], "muted": []}`; `set` directory/people from `T/scan.py people` (write it to a temp file under `~/.tendril/data/tmp/`, use `file_path`, then delete the file); `set` meta/version `{"installed": "<VERSION>", "latest": "<VERSION>", "behind": false}`.
-5. Verify with one `ArtifactData list` of cards (empty is fine) and one read at `as_level: "interact"`, which must return nothing.
+4. Seed it with ArtifactData `set` (each takes the artifact `url`, a `collection` and a `doc_id`):
+   - collection `settings`, doc_id `main`: `{"starred": [], "muted": []}`
+   - collection `directory`, doc_id `people`: the output of `python3 ~/.tendril/repo/tendril/scan.py people`, saved first to `~/.tendril/data/tmp/people.json` and passed as `file_path` (delete the file after)
+   - collection `meta`, doc_id `version`: `{"installed": "<VERSION file>", "latest": "<VERSION file>", "behind": false}`
+5. Verify: ArtifactData `list` collection `cards` (empty is fine), then the same `list` with `as_level: "interact"`, which must return nothing.
 
 ## 7. Schedule the drafting run
 
-Create a scheduled task (load the scheduled-task tool with ToolSearch if needed): `taskId` "tendril", `title` "Tendril: draft texts", `cronExpression` "0 7,18 * * *", `notifyOnCompletion` false, `prompt` = the full text of `~/.tendril/repo/runbook/task-prompt.md`. Save it: `python3 ~/.tendril/repo/install.py set task_id tendril`. Tell them it runs at 7:00 and 18:00 while the Claude app is open, and catches up when the app reopens.
+Create a scheduled task (load the scheduled-task tool with ToolSearch if needed): `taskId` "tendril", `title` "Tendril: draft texts", `description` "Drafts replies for texts waiting on you. Never sends.", `cronExpression` "0 7,18 * * *", `notifyOnCompletion` false, `prompt` = the full text of `~/.tendril/repo/runbook/task-prompt.md`. If "tendril" is taken, the tool suggests another ID; use it. Save the ID it confirms: `python3 ~/.tendril/repo/install.py set task_id <that id>`. Tell them it runs at 7:00 and 18:00 while the Claude app is open, and catches up when the app reopens.
 
 ## 8. First run
 

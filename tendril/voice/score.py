@@ -63,7 +63,7 @@ def main(argv):
         sys.exit(__doc__)
     m = json.load(open(C.data("model.json")))
     prof = json.load(open(C.data("profile.json")))
-    ref = prof.get(to, prof["all"])
+    ref = prof.get(to) if prof.get(to, {}).get("n") else prof["all"]   # an empty audience falls back to all texts
     r = features(msgs)
     contrib = {f: m["w"][f] * (r[f] - m["mu"][f]) / m["sd"][f] for f in m["features"]}
     score = 100 / (1 + math.exp(-(m["b"] + sum(contrib.values()))))

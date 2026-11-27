@@ -91,8 +91,25 @@ def set_value(key, value):
     return {key: cfg[key]}
 
 
+REQUIRED = ["VERSION", "INSTALL.md", "UPDATE.md", "CHANGELOG.md", "app/page.html", "runbook/DRAFTING.md", "runbook/task-prompt.md",
+            "skills/tendril/SKILL.md", "skills/tendril/voice-template.md",
+            "tendril/common.py", "tendril/scan.py", "tendril/send.py", "tendril/find_chat.py", "tendril/learn.py", "tendril/update_check.py",
+            "tendril/voice/extract.py", "tendril/voice/pairs.py", "tendril/voice/features.py", "tendril/voice/model.py",
+            "tendril/voice/score.py", "tendril/voice/log_edit.py", "tendril/voice/rules.py"]
+
+
 def selftest():
     results = {}
+    missing = [f for f in REQUIRED if not os.path.exists(os.path.join(REPO, f))]
+    results["files"] = "ok" if not missing else "missing: " + ", ".join(missing)
+    broken = []
+    for f in REQUIRED:
+        if f.endswith(".py") and f not in missing:
+            try:
+                compile(open(os.path.join(REPO, f)).read(), f, "exec")
+            except SyntaxError as e:
+                broken.append(f"{f}: line {e.lineno} {e.msg}")
+    results["compile"] = "ok" if not broken else "; ".join(broken)
     for script in ("common.py", "scan.py", "learn.py", "update_check.py"):
         r = subprocess.run([sys.executable, os.path.join(REPO, "tendril", script), "selftest"], capture_output=True, text=True)
         results[script] = "ok" if r.returncode == 0 else (r.stderr or r.stdout)[-300:]

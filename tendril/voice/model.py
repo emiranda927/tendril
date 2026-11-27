@@ -63,7 +63,7 @@ def prob(m, r):
 
 
 if __name__ == "__main__":
-    print(f"{len(pids) - used_edits} contexts + {used_edits} of his edits (x{EDIT_WEIGHT}): real replies vs agent drafts\n")
+    print(f"{len(pids) - used_edits} contexts + {used_edits} of your edits (x{EDIT_WEIGHT}): real replies vs agent drafts\n")
     print(f"{'feature':14s} {'AUC':>5s} {'real':>7s} {'draft':>7s}")
     per = []
     for f in NAMES:
@@ -96,6 +96,6 @@ if __name__ == "__main__":
     prof = {}
     for bk in ("partner", "family", "friends", "group", "all"):
         rows = [features(p["reply"]) for p in allp if bk == "all" or p["bucket"] == bk]
-        prof[bk] = {"n": len(rows), **{f: round(st.mean(r[f] for r in rows), 3) for f in NAMES}}
+        prof[bk] = {"n": len(rows), **{f: round(st.mean(r[f] for r in rows), 3) for f in NAMES}} if rows else {"n": 0}   # no partner is a normal answer
     json.dump(prof, open(D("profile.json"), "w"), indent=1)
     print("wrote model.json, profile.json")

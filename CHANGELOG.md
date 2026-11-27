@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.2 (2026-11-27)
+
+- Fixed: a fresh install failed at the voice step because `voice/pairs.py` was missing from the repo.
+- Fixed: the voice model crashed for anyone without a partner.
+- New: `voice/rules.py` writes your texting rules page from your own numbers.
+- The self-test now checks every file is present and readable.
+- Clearer install and update steps; updates skip refreshing the app when it didn't change.
+- Files Tendril writes are readable by you only.
+
+Update steps: none beyond UPDATE.md.
+
 ## 1.0.1 (2026-11-27)
 
 - Phones: Send, Edit, Skip and More stay on one line on most iPhones.

@@ -1,17 +1,16 @@
 # Personal data never belongs in this repo. It lives in ~/.tendril/data and ~/.tendril/config.json.
+# Patterns name data files exactly, so they can never hide code (a broad "pairs*" once hid voice/pairs.py).
 *.jsonl
-corpus*
-pairs*
 drafts.json
 gen-input.json
 model.json
 profile.json
-edits*
 voice.md
 config.json
 settings.json
 directory.json
 run.json
+/data/
 tmp/
 __pycache__/
 *.pyc
