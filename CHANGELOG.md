@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.4 (2026-11-27)
+
+- Promises: catches far more ways of committing to something. Plans you proposed ("let's grab coffee Friday"), follow-ups ("I can call you after"), obligations ("I need to call the bank"), and a yes to something someone asked you for. Looks back 30 days instead of 14, and checks the next few messages to see whether it's already done.
+- Fixed: Keyboard shortcuts showed "[object HTMLElement]" instead of the list.
+
+Update steps: none beyond UPDATE.md.
+
 ## 1.0.3 (2026-11-27)
 
 - Fixed: "Allow sending" could loop when the Claude app answered "not known yet" (still loading, or another organization selected). Tendril now waits for a real answer and says exactly what to do.

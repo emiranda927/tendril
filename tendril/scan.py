@@ -19,7 +19,37 @@ CONTEXT = 8
 ACK = re.compile(r"^(ok(ay)?|k|kk|cool|nice|great|perfect|awesome|sweet|got it|sounds good|will do|yep|yup|yes|yeah|ya|"
                  r"no worries|np|lol|lmao|haha+|hah|ha|thanks?( you)?( so much)?|thx|ty|love (it|you)|love u|you too|"
                  r"same|bet|word|gn|good ?night|night|see (you|ya)|👍.*|❤️|😂+|🙏.*|😊|:\)|;\))[\s!.]*$", re.I)
-PROMISE = re.compile(r"\b(i[’']ll|i will|let me|i can send|will send|i[’']m going to|gonna|i owe you|remind me)\b", re.I)
+# Promise candidates are a wide net on purpose: the drafting run (Claude) keeps only real, still-open commitments.
+A = "[’']"
+PROMISE = re.compile(
+    rf"\b(i{A}?ll|i will|i shall|(?:i{A}?m|we{A}?re) (?:going to|gonna)|lemme|let me(?! know)"
+    rf"|i (?:can|could) (?:send|do|get|grab|bring|pick|call|check|ask|look|help|text|drop|cover|pay|venmo|make|find|set)"
+    rf"|will (?:do|send|call|text|check|get|bring|let you know|circle back|follow up)"
+    rf"|i (?:owe you|promise|need to|have to|gotta)|remind me"
+    rf"|we{A}?ll (?!see\b)|we should|let{A}?s (?:get|grab|do|plan|meet|catch up|hang|talk|call|set|go|try|book|find|schedule)"
+    rf"|i{A}?ll be there|consider it done|i got you|count me in)\b", re.I)
+# A short yes right after they asked for something is a promise too ("can you send it?" -> "Yes").
+REQUEST = re.compile(rf"\b(can you|could you|would you|will you|can u|could u|please|pls|plz|send me|lmk|let me know"
+                     rf"|don{A}?t forget|remember to|make sure|are you able|any chance you)\b", re.I)
+YES = re.compile(r"^(yes|yeah|yep|yup|ya|sure|sure thing|of course|ofc|for sure|definitely|def|absolutely|ok(ay)?|k|will do|on it"
+                 r"|can do|you got it|i got you|bet|deal|no problem|np|done|count me in|i[’']?m in|totally|100|👍\S*)\b[\s!.]*.{0,40}$", re.I)
+
+
+def promise_candidates(texts, guid, name, group, days=30):
+    """Your messages that commit you to something, plus a few messages after each so the run can tell if it's done."""
+    out, cutoff = [], time.time() - days * 86400
+    for i, (rowid, ts, me, _, text, handle, _) in enumerate(texts):
+        if not me or ts < cutoff or text.rstrip().endswith("?"):
+            continue
+        prev = texts[i - 1] if i else None
+        accepted = bool(prev and not prev[2] and REQUEST.search(prev[4]) and YES.match(text.strip()))
+        if not (accepted or PROMISE.search(text)):
+            continue
+        out.append({"id": f"p-{rowid}", "chat_guid": guid, "name": name, "is_group": group, "said": text[:300], "at": stamp(ts),
+                    "how": "said yes to a request" if accepted else "said it",
+                    **({"asked": prev[4][:300]} if accepted else {}),
+                    "after": [{"me": bool(m[2]), "text": m[4][:200]} for m in texts[i + 1:i + 5]]})
+    return out
 URL = re.compile(r"https?://\S+")
 MEDIA_ONLY = re.compile(r"(\[(Photo|Video|Voice memo|Attachment)\]\s*)+")
 
@@ -114,10 +144,7 @@ def build(days, settings):
             continue  # denied, big groups, strangers, businesses and short codes never surface
         texts = [m for m in msgs if m[3] == 0 and m[4].strip() and not C.OTP.search(m[4])]
         name = display or ", ".join(names) or "unknown"
-        for rowid, ts, me, _, text, _, _ in texts:
-            if me and PROMISE.search(text) and ts > time.time() - 14 * 86400:
-                promises.append({"id": f"p-{rowid}", "chat_guid": guid, "name": name, "is_group": group,
-                                 "said": text[:300], "at": stamp(ts)})
+        promises += promise_candidates(texts, guid, name, group)
         if not texts:
             continue
         last = msgs[-1]  # newest item of any kind, tapbacks included
@@ -189,7 +216,16 @@ def selftest():
     assert with_media("￼", [("image/heic", "x")]) == "[Photo]" and MEDIA_ONLY.fullmatch("[Photo]")
     assert with_media("Look ￼", [("video/mp4", "x")]) == "Look [Video]" and with_media("", [("image/png", "x")]) == "[Photo]"
     assert mentions("Sam what do you think", "Sam Lee") and not mentions("Samuel", "Sam") and not mentions("hi", "")
-    assert PROMISE.search("I’ll send it tonight") and PROMISE.search("let me check")
+    for t in ["I’ll send it tonight", "let me check", "Let's grab lunch next week", "I need to call the bank", "Will do, sending tonight",
+              "I can pick you up at 6", "We should catch up Friday", "I owe you dinner", "I'll be there by 7", "I got you"]:
+        assert PROMISE.search(t), t
+    for t in ["We'll see", "It was great", "Thanks for dinner", "Let me know when you land", "It's gonna rain"]:
+        assert not PROMISE.search(t), t
+    def m(me, text, rowid): return (rowid, time.time(), me, 0, text, "h", [])
+    found = promise_candidates([m(False, "Can you send me the address?", 1), m(True, "Yes!", 2), m(False, "Thanks", 3)], "g", "Sam", False)
+    assert found and found[0]["how"] == "said yes to a request" and found[0]["asked"].startswith("Can you") and len(found[0]["after"]) == 1
+    assert not promise_candidates([m(False, "How was it?", 1), m(True, "Yes", 2)], "g", "Sam", False)   # a yes to a question isn't a promise
+    assert not promise_candidates([m(True, "Should I call tomorrow?", 1)], "g", "Sam", False)
     return "scan ok"
 
 
