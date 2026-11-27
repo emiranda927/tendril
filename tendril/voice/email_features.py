@@ -60,7 +60,7 @@ def features(reply):
 
 
 if __name__ == "__main__":
-    f = features(["Hi John,\n\nThanks for the time on Tuesday. It meant a lot.\n\nTwo questions:\n\n1. What do you mean by partner?\n\nThanks again,\nEliseo"])
+    f = features(["Hi Alex,\n\nThanks for the time on Tuesday. It meant a lot.\n\nTwo questions:\n\n1. What do you mean by partner?\n\nThanks again,\nSam"])
     assert f["greeting"] == 1 and f["greet_hi"] == 1 and f["signoff"] == 1 and f["signoff_thanks"] == 1 and f["bullets"] == 1
     g = features(["I hope this email finds you well! Please don't hesitate to reach out."])
     assert g["assistant"] == 1 and g["greeting"] == 0
