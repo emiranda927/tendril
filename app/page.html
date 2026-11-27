@@ -215,11 +215,17 @@
   @keyframes slide { from { opacity: .4; transform: translateX(16px); } to { opacity: 1; transform: none; } }
 
   .sheet { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(6, 8, 14, .45); padding: 16px; }
-  .sheet .panel { position: relative; width: min(420px, 100%); border-radius: var(--r-lg); padding: 20px; background: var(--solid); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .sheet .panel { position: relative; width: min(420px, 100%); border-radius: var(--r-lg); padding: 20px; background: var(--pop); border: 1px solid var(--line); box-shadow: var(--shadow); }
   .sheet h2 { margin: 0 0 10px; font-size: 17px; font-weight: 600; }
   .sheet dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; font-size: 14.5px; }
   .sheet dt { font-family: var(--mono); font-size: 13px; color: var(--accent); }
   .sheet dd { margin: 0; }
+  .checks { display: grid; gap: 10px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; }
+  .check .btn { margin-top: 6px; }
+  .mark-ok { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-ink); }
+  .check.bad .mark-ok { background: var(--danger-bg); color: var(--danger); }
+  .mark-ok svg { width: 14px; height: 14px; stroke-width: 2.4; }
 
   @media (max-width: 400px) { .card .actions > .btn:not(.primary) svg { display: none; } }
   @media (max-width: 640px) {
@@ -271,7 +277,7 @@
 
 <script type="module">
 let PY = "/usr/bin/python3", SEND = "", LOG_EDIT = "", SCAN = "", UPDATE = "";   // set from ~/.tendril/config.json when the Mac app starts
-let versionDoc = null, macConfig = null;
+let versionDoc = null, macConfig = null, BASE = "", messagesOk = null;
 const DAY = 86400000;
 const cards = new Map();
 const pending = new Map();   // id -> {timer, texts}: the 5 s window before a send is queued
@@ -315,7 +321,7 @@ function age(hours) {
 }
 const initials = name => (name || "?").replace(/[^\p{L}\s]/gu, "").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "#";
 const first = name => (name || "them").split(/[\s(,]/)[0];
-function notice(text, tone, ...extra) { const n = $("notice"); n.hidden = !text; n.dataset.tone = tone || ""; n.replaceChildren(text || "", ...extra); }
+function notice(text, tone, ...extra) { const n = $("notice"); n.hidden = !text; n.dataset.tone = tone || ""; n.replaceChildren(text || "", ...extra.filter(Boolean)); }
 const isMe = m => m.me === true || m.from === "You";
 const isStarred = c => settings.starred.some(s => s.guid === c.chat_guid);
 
@@ -659,6 +665,8 @@ function peopleView() {
         h("span", { class: "when" }), !on("menu-bar") && h("button", { class: "btn small", type: "button", onclick: () => askMac(["menu-bar"]) }, "Turn on")),
       h("div", { class: "line" }, h("b", {}, "Morning notification"), on("notifications") ? "On" : "Off",
         h("span", { class: "when" }), !on("notifications") && h("button", { class: "btn small", type: "button", onclick: () => askMac(["notifications"]) }, "Turn on")),
+      h("div", { class: "line" }, h("b", {}, "Sending"), isRelay && messagesOk !== false ? "On" : "Needs a look",
+        h("span", { class: "when" }), h("button", { class: "btn small", type: "button", onclick: runSendingCheck }, "Check sending")),
       h("div", { class: "line" }, h("b", {}, "Keyboard shortcuts"), h("span", { class: "when" }), h("button", { class: "btn small", type: "button", onclick: showKeys }, "Show"))));
   }
   return out;
@@ -757,11 +765,98 @@ function maybeNotify() {
   }
 }
 
+/* ---------- sending setup: the app's permission, then macOS's "control Messages" ---------- */
+async function permState(tries = 8) {
+  // "unavailable" can mean "not known yet" while the Claude app signs in or loads this version: ask again for ~10 s
+  let st = {};
+  for (let i = 0; i < tries; i++) {
+    st = await desktop.permissions.state().catch(() => ({}));
+    if (st["full-access"] && st["full-access"] !== "unavailable") return st;
+    await new Promise(r => setTimeout(r, 1300));
+  }
+  return st;
+}
+const startSending = () => startRelay().then(async () => {
+  if (!isRelay) return;
+  notice(""); render(); maybeNotify();
+  await checkMessagesControl(true);
+}, () => notice("The Mac app can't start its sender. Quit Tendril and open it again.", "warn"));
+function showSendingSetup() {
+  const st = macPerms["full-access"];
+  const checkBtn = h("button", { type: "button", class: "btn small", onclick: runSendingCheck }, "Check sending");
+  if (st === "granted") return startSending();
+  if (st === "prompt") return notice("One step left: let Tendril send through Messages.", "warn",
+    h("button", { type: "button", class: "btn small primary", onclick: async () => {   // the dialog opens only from a click
+      const r = await desktop.permissions.request(["full-access", "menu-bar", "notifications"]).catch(() => null);
+      macPerms = r || await permState(3); trayShown = null; render(); showSendingSetup();
+    } }, "Allow sending"));
+  if (st === "denied") return notice("Sending is turned off for Tendril. Turn on “Run programs and change files” in its permissions.", "warn",
+    h("button", { type: "button", class: "btn small primary", onclick: async () => {
+      await desktop.permissions.manage().catch(() => {}); macPerms = await permState(3); render(); showSendingSetup();
+    } }, "Open permissions"), checkBtn);
+  // still "unavailable" after waiting: the Claude app has another organization selected, or this permission is off for the account
+  notice("Tendril can’t get permission to send yet. In the Claude app, open your account menu and select the organization you installed Tendril with, then quit Tendril and open it again.", "warn",
+    h("button", { type: "button", class: "btn small primary", onclick: async () => { macPerms = await permState(4); showSendingSetup(); } }, "Try again"), checkBtn);
+}
+const SETTINGS_AUTOMATION = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation";
+const SETTINGS_DISK = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
+async function checkMessagesControl(showNotice) {
+  // a harmless read that makes macOS ask "Claude wants to control Messages" now, not at the first send
+  const r = await runCmd("/usr/bin/osascript", ["-e", 'tell application "Messages" to get name']);
+  messagesOk = r.code === 0;
+  if (!messagesOk && showNotice) {
+    const blocked = /-1743|not allowed|authoriz/i.test(r.err);
+    notice(blocked ? "macOS is blocking Tendril from using Messages. In System Settings, open Privacy & Security, then Automation, find Claude, and turn on Messages."
+                   : "Tendril couldn’t reach Messages. Open Messages once, make sure it’s signed in, then try again.", "warn",
+      blocked && h("button", { type: "button", class: "btn small primary", onclick: () => runCmd("/usr/bin/open", [SETTINGS_AUTOMATION]) }, "Open Automation settings"),
+      h("button", { type: "button", class: "btn small", onclick: runSendingCheck }, "Check sending"));
+  }
+  return { ok: messagesOk, err: r.err };
+}
+async function runSendingCheck() {
+  const s = $("sheet");
+  const rows = [];
+  const paint = done => s.replaceChildren(h("div", { class: "panel", role: "dialog", "aria-label": "Sending check" },
+    h("button", { class: "icon-btn", type: "button", "aria-label": "Close", style: "position:absolute;top:10px;right:10px", onclick: () => { s.hidden = true; } }, icon("x")),
+    h("h2", {}, done ? "Sending check" : "Checking sending…"),
+    h("div", { class: "checks" }, rows.map(([ok, label, fix, action]) => h("div", { class: "check" + (ok ? "" : " bad") },
+      h("span", { class: "mark-ok", "aria-hidden": "true" }, icon(ok ? "check" : "x")),
+      h("span", {}, h("b", {}, label), !ok && fix && h("span", { class: "snipline" }, fix), !ok && action)))),
+    done && h("p", { class: "hint", style: "margin-top:12px" }, rows.every(r => r[0]) ? "Everything is ready. Send taps go out from this Mac." : "Fix the first red line, then run the check again.")));
+  s.hidden = false; s.onclick = e => { if (e.target === s) s.hidden = true; };
+  const add = (...r) => { rows.push(r); paint(false); };
+  paint(false);
+  const st = (await permState(3))["full-access"];
+  add(st === "granted", "Tendril may run its sender", st === "denied" ? "Turned off. Open Permissions and turn on “Run programs and change files”." :
+    st === "prompt" ? "Not allowed yet. Close this and click Allow sending." : "The Claude app can’t answer. Select the organization you installed Tendril with in the account menu, then reopen Tendril.",
+    st === "denied" && h("button", { type: "button", class: "btn small", onclick: () => desktop.permissions.manage().catch(() => {}) }, "Open permissions"));
+  if (st === "granted") {
+    if (!macConfig) { try { macConfig = JSON.parse(await desktop.fs.readFile((await desktop.os.homedir()) + "/.tendril/config.json", "utf8")); } catch {} }
+    add(!!macConfig, "Tendril is set up on this Mac", "No ~/.tendril/config.json. In Claude Code, say: install Tendril.");
+    if (macConfig) {
+      PY = macConfig.python || PY;
+      const base = macConfig.repo || (await desktop.os.homedir()) + "/.tendril/repo";
+      const py = await runCmd(PY, ["-c", "print('ok')"]);
+      add(py.code === 0, "Python runs", `Can’t run ${PY}. In Claude Code, say: update Tendril.`);
+      const chk = await run([base + "/install.py", "check"]);
+      let fda = false; try { fda = JSON.parse(chk.out).full_disk_access; } catch {}
+      add(fda, "Tendril can read Messages", "Give Claude Full Disk Access in System Settings, then quit Claude and Tendril and open them again.",
+        h("button", { type: "button", class: "btn small", onclick: () => runCmd("/usr/bin/open", [SETTINGS_DISK]) }, "Open Full Disk Access"));
+      const mc = await checkMessagesControl(false);
+      add(mc.ok, "Tendril may control Messages", /-1743|not allowed|authoriz/i.test(mc.err)
+        ? "Blocked by macOS. In Privacy & Security, then Automation, find Claude and turn on Messages." : "Messages didn’t answer. Open Messages and make sure it’s signed in.",
+        h("button", { type: "button", class: "btn small", onclick: () => runCmd("/usr/bin/open", [SETTINGS_AUTOMATION]) }, "Open Automation"));
+    }
+  }
+  paint(true);
+}
+
 /* ---------- the Mac relay: only inside the installed app ---------- */
-function run(args) {
+function run(args) { return runCmd(PY, args); }
+function runCmd(cmd, args) {
   return new Promise(resolve => {
     let out = "", err = "";
-    const p = desktop.childProcess.spawn(PY, args);
+    const p = desktop.childProcess.spawn(cmd, args);
     p.stdout.on("data", d => { out += d; });
     p.stderr.on("data", d => { err += d; });
     p.on("error", e => resolve({ code: -1, out: "", err: e.message }));
@@ -808,7 +903,7 @@ async function startRelay() {
   const home = await desktop.os.homedir();
   try { macConfig = JSON.parse(await desktop.fs.readFile(home + "/.tendril/config.json", "utf8")); }
   catch { notice("Tendril isn't set up on this Mac yet. Open Claude Code and say: install Tendril.", "warn"); return; }
-  const base = macConfig.repo || home + "/.tendril/repo";
+  const base = BASE = macConfig.repo || home + "/.tendril/repo";
   PY = macConfig.python || PY;
   SEND = base + "/tendril/send.py"; LOG_EDIT = base + "/tendril/voice/log_edit.py";
   SCAN = base + "/tendril/scan.py"; UPDATE = base + "/tendril/update_check.py";
@@ -852,20 +947,8 @@ else {
       width: 760, height: 920, minWidth: 380, minHeight: 520 }).catch(() => document.documentElement.classList.remove("native"));
   }
   if (desktop?.childProcess) {
-    macPerms = await desktop.permissions.state().catch(() => ({}));
-    const go = () => startRelay().then(() => { notice(""); render(); maybeNotify(); }, () => notice("The Mac app can't start its sender. Close and reopen it.", "warn"));
-    if (macPerms["full-access"] === "granted") go();
-    else {
-      const denied = macPerms["full-access"] === "denied";
-      // permission dialogs open only from a click in the window
-      notice(denied ? "Sending is turned off for this app." : "One step left: let this app send through Messages.", "warn",
-        h("button", { type: "button", class: "btn small primary", onclick: async () => {
-          if (denied) { await desktop.permissions.manage().catch(() => {}); macPerms = await desktop.permissions.state().catch(() => ({})); }
-          else { const r = await desktop.permissions.request(["full-access", "menu-bar", "notifications"]).catch(() => null); if (r) macPerms = r; }
-          if (macPerms["full-access"] === "granted") go(); else notice("Sending stays off until you allow it. Open the app's Permissions to change that.", "warn");
-          trayShown = null; render();
-        } }, denied ? "Open permissions" : "Allow sending"));
-    }
+    macPerms = await permState();
+    showSendingSetup();
   } else if ((await desktop?.install?.state().catch(() => "unavailable")) === "available") {
     notice("Install the Mac app once so your Send taps go out through Messages.", "",
       h("button", { type: "button", class: "btn small primary", onclick: () => desktop.install.request().catch(() => {}) }, "Install the Mac app"));
