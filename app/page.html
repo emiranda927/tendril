@@ -430,7 +430,7 @@ const pending = new Map();   // id -> {timer, texts}: the 5 s window before a se
 const editing = new Set(), openThread = new Set(), editText = new Map();
 let directory = null, peopleQuery = "";
 let settings = { starred: [], muted: [] }, relayDoc = null, db = null, desktop = null, isRelay = false;
-let chan = "all", mcp = null, emailWork = "";
+let chan = "all", mcp = null, emailWork = "", emailErr = "";
 try { chan = localStorage.getItem("chan") || "all"; } catch {}
 let tab = "wait", sel = {}, listOpen = false, moreOpen = null, focusId = null, lastShown = null, toastTimer = null, macPerms = {};
 try { tab = localStorage.getItem("tab") || "wait"; sel = JSON.parse(localStorage.getItem("sel") || "{}"); } catch {}
@@ -912,7 +912,7 @@ function peopleView() {
       h("div", { class: "line" }, h("b", {}, "Morning notification"), on("notifications") ? "On" : "Off",
         h("span", { class: "when" }), !on("notifications") && h("button", { class: "btn small", type: "button", onclick: () => askMac(["notifications"]) }, "Turn on")),
       h("div", { class: "line" }, h("b", {}, "Email voice"),
-        emailWork || (settings.email_voice ? `Learned from ${settings.email_voice.emails} emails` : "Not learned yet"),
+        emailWork || emailErr || (settings.email_voice ? `Learned from ${settings.email_voice.emails} emails` : "Not learned yet"),
         h("span", { class: "when" }),
         h("button", { class: "btn small", type: "button", disabled: !!emailWork || !isRelay, onclick: trainEmailVoice }, settings.email_voice ? "Learn again" : "Learn my email voice")),
       h("div", { class: "line" }, h("b", {}, "Sending"), isRelay && messagesOk !== false ? "On" : "Needs a look",
@@ -1212,7 +1212,8 @@ async function runQuickScan() {
         note: d.note || "", created_at: Date.now(), updated_at: Date.now(), source: "scan now" });
       added++;
     }
-    const em = await scanEmail(home).catch(e => ({ added: 0, closed: 0, error: e?.message }));
+    const em = await scanEmail(home).catch(e => ({ added: 0, closed: 0, error: e?.message || String(e) }));
+    if (em.error) db.doc("meta/email").set({ error: `Email scan: ${em.error}`, at: Date.now() }).catch(() => {});
     added += em.added; closed += em.closed;
     await setScan({ state: "done", finished_at: Date.now(), added, closed, progress: "", error: null, email_error: em.error || null });
     toast(scanSummary({ added, closed }), null, em.error ? `Email skipped: ${em.error}` : undefined);
@@ -1232,7 +1233,7 @@ async function gmail(tool, args) {
   catch (e) {
     const code = e?.code || "";
     if (["server_not_connected", "needs_reauth", "not_granted", "approval_required"].includes(code)) throw new Error("connect Gmail in Claude’s settings");
-    throw new Error(`Gmail didn’t answer (${code || "error"})`);
+    throw new Error(`Gmail didn’t answer (${code || e?.message || "error"})`);
   }
 }
 async function myAddress() {
@@ -1340,6 +1341,7 @@ async function draftEmail(w, voice, examples) {
 /* ---------- email voice trainer: reads your Sent mail, trains a model on this Mac ---------- */
 async function trainEmailVoice() {
   if (emailWork) return;
+  emailErr = "";
   const home = await desktop.os.homedir(), dir = home + "/.tendril/data/email";
   const say = t => { emailWork = t; render(); };
   try {
@@ -1397,7 +1399,9 @@ ${JSON.stringify(batch)}`, { modelTier: "quick", cache: false }).catch(() => [])
     await saveSettings();
     toast(`Email voice learned from ${pairs.length} emails`, null, auc ? `accuracy ${auc}` : undefined);
   } catch (e) {
-    notice(`Couldn’t learn your email voice: ${e?.message || "unexpected error"}.`, "warn");
+    emailErr = `Couldn’t learn your email voice: ${e?.message || "unexpected error"}.`;
+    db.doc("meta/email").set({ error: emailErr, raw: String(e?.code || e?.message || e).slice(0, 300), at: Date.now() }).catch(() => {});
+    notice(emailErr, "warn");
   } finally { emailWork = ""; render(); }
 }
 async function importEmailEdits() {   // email edits made on any device wait in the database; this Mac adds them to the learning log

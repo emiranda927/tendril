@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 (2026-11-27)
+
+- When learning your email voice or checking Gmail fails, the reason now stays on the Email voice row under People, instead of a notice that disappears.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.2.0 (2026-11-27)
 
 Email, through the Gmail connector in Claude. Optional: texts work as before without it.
