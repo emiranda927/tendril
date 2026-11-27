@@ -1,0 +1,13 @@
+# Changelog
+
+## 1.0.0 (2026-11-27)
+
+First shared release.
+
+- Reply cards one at a time, with the list beside them on wide windows, an outbox and a finish screen.
+- Drafts in your own voice, scored by a model trained on your sent texts; learns from your edits and the replies you write yourself.
+- Promises, check-ins for starred people, People search, snooze, mute, undo on every action.
+- Mac app: sends through Messages after your tap, keyboard shortcuts, menu bar count, morning notification, update notice.
+- Green theme; layout tested down to 320px wide.
+
+Update steps: none (first release).

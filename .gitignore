@@ -1,0 +1,18 @@
+# Personal data never belongs in this repo. It lives in ~/.tendril/data and ~/.tendril/config.json.
+*.jsonl
+corpus*
+pairs*
+drafts.json
+gen-input.json
+model.json
+profile.json
+edits*
+voice.md
+config.json
+settings.json
+directory.json
+run.json
+tmp/
+__pycache__/
+*.pyc
+.DS_Store

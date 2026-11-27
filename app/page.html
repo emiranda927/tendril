@@ -1,0 +1,872 @@
+<title>Tendril</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "menu-bar", "notifications"]}</script>
+<style>
+  /* Layout: a focus deck. One frosted card at a time with Send / Edit / Skip, a list of everyone waiting
+     beside it on wide windows (one tap away on narrow ones), an outbox strip above, a finish screen at the end.
+     Chrome stays light; only the active card is glass. Source: github.com/emiranda927/tendril, app/page.html */
+  :root {
+    --bg: #edf2ee; --orb-a: #b8e3c9; --orb-b: #dcebc0; --orb-c: #bfe3dc;
+    --glass: rgba(255, 255, 255, .66); --solid: rgba(255, 255, 255, .88); --stroke: rgba(255, 255, 255, .8);
+    --line: rgba(15, 40, 26, .1); --shadow: 0 16px 48px rgba(20, 60, 40, .14);
+    --fg: #0f1a14; --fg-2: #4b5a51; --fg-3: #5a685f;
+    --accent: #157a4a; --accent-soft: rgba(21, 122, 74, .11); --on-accent: #fff;
+    --them: rgba(15, 40, 26, .065); --danger: #c62f35; --danger-bg: rgba(198, 47, 53, .09); --ok: #11683f;
+    --font: "Geist", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --r-lg: 24px; --r-md: 14px; --blur: blur(24px) saturate(170%); --pop: rgba(255, 255, 255, .97); --accent-ink: #0d5634;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #050a08; --orb-a: #0f4a30; --orb-b: #2a3f14; --orb-c: #0b3c40;
+      --glass: rgba(18, 30, 24, .62); --solid: rgba(24, 38, 31, .92); --stroke: rgba(255, 255, 255, .1);
+      --line: rgba(255, 255, 255, .08); --shadow: 0 18px 50px rgba(0, 0, 0, .5);
+      --fg: #ecf3ee; --fg-2: #a2b2a8; --fg-3: #93a49a;
+      --accent: #5ed49a; --accent-soft: rgba(94, 212, 154, .16); --on-accent: #04130b;
+      --them: rgba(255, 255, 255, .075); --danger: #ff7a7e; --danger-bg: rgba(255, 122, 126, .12); --ok: #4fdca2; --pop: rgba(24, 38, 31, .98); --accent-ink: #a8edc8; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #050a08; --orb-a: #0f4a30; --orb-b: #2a3f14; --orb-c: #0b3c40;
+    --glass: rgba(18, 30, 24, .62); --solid: rgba(24, 38, 31, .92); --stroke: rgba(255, 255, 255, .1);
+    --line: rgba(255, 255, 255, .08); --shadow: 0 18px 50px rgba(0, 0, 0, .5);
+    --fg: #ecf3ee; --fg-2: #a2b2a8; --fg-3: #93a49a;
+    --accent: #5ed49a; --accent-soft: rgba(94, 212, 154, .16); --on-accent: #04130b;
+    --them: rgba(255, 255, 255, .075); --danger: #ff7a7e; --danger-bg: rgba(255, 122, 126, .12); --ok: #4fdca2; --pop: rgba(24, 38, 31, .98); --accent-ink: #a8edc8; color-scheme: dark;
+  }
+  :root.native { --bg: transparent; }
+  :root.native body::after { opacity: .5; }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased; min-height: 100vh; }
+  body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(40vmax 40vmax at 12% 8%, var(--orb-a), transparent 70%),
+                radial-gradient(36vmax 36vmax at 92% 30%, var(--orb-b), transparent 70%),
+                radial-gradient(34vmax 34vmax at 40% 105%, var(--orb-c), transparent 70%); opacity: .9; }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+  button, textarea, select, input { font: inherit; color: inherit; -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent; }
+  select { background-image: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Top bar and sections: light chrome */
+  .top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; max-width: 1120px; margin: 0 auto;
+    padding: 12px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); }
+  /* backing lives on a pseudo-element: a backdrop-filter on .top itself would trap the fixed phone tab bar inside it */
+  .top::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+  :root.native .top::before { background: transparent; }
+  .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 4px; }
+  :root.native .bar { padding-left: 80px; app-region: drag; }
+  :root.native .bar button, :root.native .tabs { app-region: no-drag; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; letter-spacing: -.015em; margin-right: auto; }
+  .mark { width: 28px; height: 28px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; color: var(--on-accent); }
+  .mark svg { width: 19px; height: 19px; stroke-width: 2.2; }
+  .pill { font-size: 13px; color: var(--fg-2); padding: 0 12px; min-height: 32px; border-radius: 999px; background: var(--solid);
+    border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .pill b { color: var(--fg); font-weight: 600; }
+  button.pill { cursor: pointer; min-height: 44px; min-width: 44px; justify-content: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-3); }
+  .dot.live { background: var(--ok); }
+  .tabs { margin-top: 8px; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--solid); border: 1px solid var(--line); }
+  .tabs button { flex: 1; border: 0; background: none; border-radius: 999px; padding: 0 8px; min-height: 44px; cursor: pointer;
+    font-size: 14px; font-weight: 500; color: var(--fg-2); display: inline-flex; justify-content: center; align-items: center; gap: 6px; white-space: nowrap; }
+  .tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+  .tabs .n { font-family: var(--mono); font-size: 12px; }
+
+  main { max-width: 1120px; margin: 0 auto; display: grid; gap: 14px;
+    padding: 8px max(16px, env(safe-area-inset-right, 0px)) 120px max(16px, env(safe-area-inset-left, 0px)); }
+  .notice { border-radius: var(--r-md); padding: 10px 14px; font-size: 14px; color: var(--fg-2); background: var(--solid);
+    border: 1px solid var(--line); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .notice[data-tone="warn"] { color: var(--danger); background: var(--danger-bg); border-color: transparent; }
+
+  /* Deck: list + focus */
+  .deck { display: grid; gap: 16px; align-items: start; }
+  @media (min-width: 1000px) { .deck.split { grid-template-columns: 330px minmax(0, 1fr); } }
+  .list { display: grid; gap: 2px; padding: 6px; border-radius: var(--r-lg); background: var(--solid); border: 1px solid var(--line); }
+  .row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: left; width: 100%;
+    border: 0; background: none; border-radius: 16px; padding: 10px; min-height: 60px; cursor: pointer; }
+  .row:hover { background: var(--them); }
+  .row[aria-current="true"] { background: var(--accent-soft); }
+  .row .nm { font-weight: 600; font-size: 14.5px; display: block; overflow-wrap: anywhere; line-height: 1.3; }
+  .row .snip { font-size: 13px; color: var(--fg-2); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .age { font-family: var(--mono); font-size: 12px; color: var(--fg-2); }
+  .row .age.old { color: var(--fg); font-weight: 500; }
+  .list-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 4px; font-size: 13px; color: var(--fg-2); }
+
+  .avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px;
+    background: var(--accent-soft); color: var(--accent-ink); }
+  .avatar.big { width: 48px; height: 48px; font-size: 16px; }
+
+  .focus { display: grid; gap: 12px; min-width: 0; }
+  .nav { display: flex; align-items: center; gap: 8px; }
+  .nav .count { font-size: 14px; color: var(--fg-2); margin-right: auto; }
+  .nav .count b { color: var(--fg); font-weight: 600; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--solid); display: grid; place-items: center; cursor: pointer; }
+  .icon-btn:disabled { opacity: .4; cursor: default; }
+  .progress-line { height: 4px; border-radius: 4px; background: var(--them); overflow: hidden; }
+  .progress-line i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .3s ease; }
+
+  .card { border-radius: var(--r-lg); padding: 20px; display: grid; gap: 16px; min-width: 0;
+    background: var(--glass); border: 1px solid var(--stroke); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--shadow); }
+  .head { display: flex; gap: 12px; align-items: center; }
+  .who { min-width: 0; flex: 1; }
+  .who h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; }
+  .who h2 svg { color: var(--accent); width: 16px; height: 16px; fill: currentColor; }
+  .meta { margin: 2px 0 0; font-size: 13.5px; color: var(--fg-2); }
+  .meta .old { color: var(--fg); font-weight: 600; }
+  .note { margin: 0; font-size: 14.5px; color: var(--fg-2); }
+
+  .thread { display: grid; gap: 6px; font-size: 15px; line-height: 1.42; }
+  .msg { max-width: 82%; padding: 9px 13px; border-radius: 18px 18px 18px 6px; background: var(--them); justify-self: start; min-width: 0;
+    overflow-wrap: anywhere; white-space: pre-wrap; }
+  .msg.me { justify-self: end; border-radius: 18px 18px 6px 18px; background: var(--accent-soft); }
+  .msg small { display: block; font-size: 12px; color: var(--fg-2); margin-bottom: 2px; }
+  .link { justify-self: start; background: none; border: 0; padding: 0 4px; min-height: 32px; color: var(--accent); font-size: 13.5px; font-weight: 500; cursor: pointer; }
+  .draft { display: grid; gap: 6px; justify-items: end; }
+  .draft p { margin: 0; max-width: 84%; padding: 9px 14px; border-radius: 18px 18px 6px 18px; font-size: 15.5px; line-height: 1.42;
+    border: 1.5px dashed var(--accent); color: var(--fg); background: transparent; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .draft.final p { border-style: solid; background: var(--accent); color: var(--on-accent); }
+  .draft-meta { font-size: 12.5px; color: var(--fg-2); text-align: right; margin: -6px 2px 0; }
+  .draft-meta b { color: var(--ok); font-weight: 600; }
+  textarea { width: 100%; min-height: 108px; font-size: 16px; line-height: 1.45; background: var(--solid); border: 1px solid var(--accent);
+    border-radius: var(--r-md); padding: 12px 14px; resize: vertical; box-shadow: 0 0 0 4px var(--accent-soft); }
+  .hint { margin: 0; font-size: 13px; color: var(--fg-2); }
+  .err { margin: 0; font-size: 13.5px; color: var(--danger); }
+  .err:empty { display: none; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn { border: 1px solid var(--line); background: var(--solid); border-radius: 999px; padding: 0 18px; min-height: 44px;
+    font-size: 15px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .12s, filter .12s; }
+  .btn:hover { filter: brightness(.97); }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; padding: 0 28px; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.ghost { background: none; border-color: transparent; color: var(--fg-2); }
+  .btn.small { min-height: 36px; padding: 0 14px; font-size: 14px; }
+  .actions .grow { flex: 1; }
+
+  .more { position: relative; }
+  .more > summary { list-style: none; }
+  .more > summary::-webkit-details-marker { display: none; }
+  .menu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 4; min-width: 240px; padding: 8px; border-radius: 18px;
+    background: var(--pop); border: 1px solid var(--line); box-shadow: var(--shadow); display: grid; gap: 2px;
+    backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+  .menu .x { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; cursor: pointer; display: grid; place-items: center; color: var(--fg-2); }
+  .menu h3 { margin: 4px 8px 2px; font-size: 12px; font-weight: 500; color: var(--fg-2); }
+  .menu button.item { border: 0; background: none; text-align: left; border-radius: 12px; padding: 0 10px; min-height: 44px; cursor: pointer;
+    display: flex; align-items: center; gap: 10px; font-size: 14.5px; }
+  .menu button.item:hover { background: var(--them); }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+
+  /* Outbox */
+  .outbox { display: grid; gap: 6px; }
+  .ob { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--r-md); background: var(--solid); border: 1px solid var(--line); font-size: 14px; }
+  .ob b { font-weight: 600; }
+  .ob .st { color: var(--fg-2); margin-right: auto; }
+  .ob.bad { background: var(--danger-bg); border-color: transparent; }
+  .ob.bad .st { color: var(--danger); }
+  .ob.good .st { color: var(--ok); }
+
+  /* Finish, empty, lists */
+  .finish { border-radius: var(--r-lg); padding: 40px 24px; text-align: center; display: grid; gap: 10px; justify-items: center;
+    background: var(--glass); border: 1px solid var(--stroke); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--shadow); }
+  .finish .badge { width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+  .finish .badge svg { width: 28px; height: 28px; stroke-width: 2.2; }
+  .finish h2 { margin: 6px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+  .finish p { margin: 0; color: var(--fg-2); max-width: 36ch; }
+  .tally { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+  .tally span { font-size: 13.5px; padding: 4px 12px; border-radius: 999px; background: var(--them); }
+  .tally b { font-weight: 600; }
+  .sub { font-size: 13px; color: var(--fg-2); margin: 8px 4px -4px; }
+  .rows { border-radius: var(--r-lg); padding: 4px 16px; background: var(--solid); border: 1px solid var(--line); }
+  .line { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); flex-wrap: wrap; font-size: 14.5px; }
+  .line:first-child { border-top: 0; }
+  .line b { font-weight: 600; }
+  .line .when { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--fg-2); }
+  .line select { background: var(--solid); border: 1px solid var(--line); border-radius: 999px; padding: 0 10px; min-height: 36px; font-size: 14px; }
+  .search { display: grid; gap: 6px; }
+  .search label { font-size: 13px; color: var(--fg-2); margin: 0 4px; }
+  .search input { width: 100%; min-height: 48px; border-radius: 999px; border: 1px solid var(--line); background: var(--solid); padding: 0 18px; font-size: 16px; }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); outline: none; }
+  .snipline { display: block; font-size: 13px; color: var(--fg-2); }
+  .line select { min-width: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .foot { text-align: center; font-size: 13px; color: var(--fg-2); padding: 4px 12px 0; }
+
+  /* Toast */
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); z-index: 20; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; border-radius: 999px; max-width: calc(100vw - 32px);
+    background: var(--fg); color: var(--bg); box-shadow: var(--shadow); font-size: 14px; }
+  :root.native .toast { color: #fff; background: #11201a; }
+  .toast span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .toast button { flex: none; border: 0; border-radius: 999px; min-height: 36px; padding: 0 16px; font-weight: 600; cursor: pointer; background: var(--accent); color: var(--on-accent); }
+  .toast .bar5 { position: absolute; left: 18px; right: 18px; bottom: 3px; height: 2px; border-radius: 2px; background: currentColor; opacity: .35; transform-origin: left; }
+  @media (prefers-reduced-motion: no-preference) {
+    .toast .bar5 { animation: drain 5s linear forwards; }
+    .card.enter { animation: slide .22s ease-out; }
+  }
+  @keyframes drain { to { transform: scaleX(0); } }
+  @keyframes slide { from { opacity: .4; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+
+  .sheet { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(6, 8, 14, .45); padding: 16px; }
+  .sheet .panel { position: relative; width: min(420px, 100%); border-radius: var(--r-lg); padding: 20px; background: var(--solid); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .sheet h2 { margin: 0 0 10px; font-size: 17px; font-weight: 600; }
+  .sheet dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; font-size: 14.5px; }
+  .sheet dt { font-family: var(--mono); font-size: 13px; color: var(--accent); }
+  .sheet dd { margin: 0; }
+
+  @media (max-width: 640px) {
+    .tabs { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; border-radius: 22px 22px 0 0; z-index: 6; border-width: 1px 0 0;
+      backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+      padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
+    .tabs button { flex-direction: column; gap: 0; font-size: 12px; min-height: 48px; }
+    .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+    .card { padding: 16px; gap: 14px; }
+    .pill.relay span.t { display: none; }
+    .btn.primary { flex: 1 1 96px; }
+    .card .actions > .btn { flex: 1 1 auto; }
+    .more summary .t { display: none; }
+    .actions .grow { display: none; }
+    .btn { padding: 0 14px; }
+    /* the More menu opens inline under the actions on phones, so it can never hang off the screen */
+    .more[open] { flex-basis: 100%; }
+    .more[open] > summary { display: flex; margin-left: auto; width: fit-content; }
+    .menu { position: relative; right: auto; bottom: auto; width: 100%; min-width: 0; margin-top: 8px; }
+    .tabs button { flex: 1 1 0; min-width: 0; padding: 0 2px; }
+  }
+</style>
+
+<header class="top">
+  <div class="bar">
+    <div class="brand"><span class="mark" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 21.5C4.5 12 9 5.5 15.5 4.6c3.8-.5 5.6 2 5 4.6-.6 2.6-3.6 3.4-5.1 1.7-1.2-1.3-.4-3.4 1.4-3.1"/></svg></span>Tendril</div>
+    <span class="pill" id="tally">Loading</span>
+    <button class="pill relay" type="button" id="relay-pill"><span class="dot" id="relay-dot"></span><span class="t" id="relay">Sending</span></button>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" data-tab="wait">Waiting <span class="n" id="n-wait"></span></button>
+    <button role="tab" data-tab="prom">Promises <span class="n" id="n-prom"></span></button>
+    <button role="tab" data-tab="drift">Check-ins <span class="n" id="n-drift"></span></button>
+    <button role="tab" data-tab="done">Handled</button>
+    <button role="tab" data-tab="ppl">People</button>
+  </nav>
+</header>
+
+<main>
+  <div id="notice" class="notice" hidden></div>
+  <div id="update" class="notice" role="status" hidden></div>
+  <div id="view" role="tabpanel"><div class="finish"><h2>Loading your replies</h2><p>Drafts arrive at 7:00 and 18:00.</p></div></div>
+  <p class="foot" id="foot"></p>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="sheet" class="sheet" hidden></div>
+
+<script type="module">
+let PY = "/usr/bin/python3", SEND = "", LOG_EDIT = "", SCAN = "", UPDATE = "";   // set from ~/.tendril/config.json when the Mac app starts
+let versionDoc = null, macConfig = null;
+const DAY = 86400000;
+const cards = new Map();
+const pending = new Map();   // id -> {timer, texts}: the 5 s window before a send is queued
+const editing = new Set(), openThread = new Set(), editText = new Map();
+let directory = null, peopleQuery = "";
+let settings = { starred: [], muted: [] }, relayDoc = null, db = null, desktop = null, isRelay = false;
+let tab = "wait", sel = {}, listOpen = false, moreOpen = null, focusId = null, lastShown = null, toastTimer = null, macPerms = {};
+try { tab = localStorage.getItem("tab") || "wait"; sel = JSON.parse(localStorage.getItem("sel") || "{}"); } catch {}
+const remember = () => { try { localStorage.setItem("tab", tab); localStorage.setItem("sel", JSON.stringify(sel)); } catch {} };
+
+/* ---------- helpers ---------- */
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  return el;
+}
+const ICON = {
+  left: "M15 18l-6-6 6-6", right: "M9 18l6-6-6-6", list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  more: "M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z",
+  send: "M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z", edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
+  star: "M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z", mute: "M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6",
+  x: "M18 6L6 18M6 6l12 12", check: "M20 6L9 17l-5-5",
+};
+const icon = (name, cls = "i") => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", cls); s.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICON[name]); s.append(p); return s; };
+const $ = id => document.getElementById(id);
+const fmtTime = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const fmtDay = ms => new Date(ms).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+function age(hours) {
+  if (hours < 24) return `${Math.max(1, hours)} h`;
+  const d = Math.round(hours / 24);
+  return d < 14 ? `${d} day${d > 1 ? "s" : ""}` : `${Math.round(d / 7)} weeks`;
+}
+const initials = name => (name || "?").replace(/[^\p{L}\s]/gu, "").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "#";
+const first = name => (name || "them").split(/[\s(,]/)[0];
+function notice(text, tone, ...extra) { const n = $("notice"); n.hidden = !text; n.dataset.tone = tone || ""; n.replaceChildren(text || "", ...extra); }
+const isMe = m => m.me === true || m.from === "You";
+const isStarred = c => settings.starred.some(s => s.guid === c.chat_guid);
+
+async function save(id, patch) {
+  try { await db.collection("cards").doc(id).update({ ...patch, updated_at: Date.now() }); }
+  catch (e) { notice("Couldn't save. You're offline or the connection dropped. Try again in a moment.", "warn"); throw e; }
+}
+async function saveSettings() {
+  try { await db.doc("settings/main").set(settings); }
+  catch (e) { notice("Couldn't save your people list. Try again in a moment.", "warn"); }
+}
+
+/* ---------- toast with undo ---------- */
+function toast(text, undoFn) {
+  const t = $("toast"); clearTimeout(toastTimer);
+  t.replaceChildren(...[h("span", {}, text), undoFn && h("button", { type: "button", onclick: () => { hideToast(); undoFn(); } }, "Undo"),
+    undoFn && h("i", { class: "bar5", "aria-hidden": "true" })].filter(Boolean));
+  t.hidden = false;
+  toastTimer = setTimeout(hideToast, 5000);
+}
+function hideToast() { $("toast").hidden = true; clearTimeout(toastTimer); }
+
+/* ---------- actions ---------- */
+function textsFor(c) {
+  if (!editing.has(c.id)) return c.draft || [];
+  return (editText.get(c.id) || "").split("\n").map(s => s.trim()).filter(Boolean);
+}
+function select(c) { if (c) { sel[tab] = c.id; listOpen = false; remember(); } }
+function advanceFrom(c) {
+  const list = deckFor(c.kind); const i = list.findIndex(x => x.id === c.id);
+  const next = list[i + 1] || list[i - 1];
+  sel[tab] = next && next.id !== c.id ? next.id : null; remember();
+}
+function send(c) {
+  const texts = textsFor(c);
+  if (!texts.length) { const e = $("er-" + c.id); if (e) e.textContent = "Write at least one text first."; return; }
+  const edited = texts.join("\n") !== (c.draft || []).join("\n");
+  editing.delete(c.id);
+  advanceFrom(c);
+  const timer = setTimeout(async () => {
+    pending.delete(c.id);
+    await save(c.id, { status: "queued", send_texts: texts, edited, queued_at: Date.now(), decided_at: Date.now(), error: null }).catch(() => {});
+    render();
+  }, 5000);
+  pending.set(c.id, { timer, texts });
+  toast(`Sending to ${first(c.name)} in 5 seconds`, () => { clearTimeout(timer); pending.delete(c.id); sel[tab] = c.id; remember(); render(); });
+  render();
+}
+function decide(c, patch, msg) {
+  advanceFrom(c);
+  save(c.id, { ...patch, decided_at: Date.now() }).then(() => {
+    toast(msg, () => save(c.id, { status: "open", snooze_until: null }).then(() => { sel[tab] = c.id; remember(); render(); }, () => {}));
+    render();
+  }, () => {});
+  render();
+}
+function nextMorning() { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return d.getTime(); }
+function nextMonday() { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); d.setHours(8, 0, 0, 0); return d.getTime(); }
+const skip = c => decide(c, { status: "skipped" }, c.kind === "promise" ? "Removed from promises" : `Skipped ${first(c.name)}`);
+const done = c => decide(c, { status: "done" }, "Marked done");
+const later = (c, until, label) => { moreOpen = null; decide(c, { status: "snoozed", snooze_until: until }, `${first(c.name)} comes back ${label}`); };
+function reopen(c) { save(c.id, { status: "open", snooze_until: null }).then(render, () => {}); }
+function star(c) {
+  const was = isStarred(c);
+  if (was) settings.starred = settings.starred.filter(s => s.guid !== c.chat_guid);
+  else settings.starred = [...settings.starred, { guid: c.chat_guid, name: c.name, weeks: 4 }];
+  moreOpen = null; saveSettings().then(render);
+  toast(was ? `${first(c.name)} unstarred` : `${first(c.name)} starred. Check-in after 4 quiet weeks.`);
+}
+function mute(c) {
+  moreOpen = null;
+  settings.muted = [...settings.muted, c.chat_guid];
+  saveSettings();
+  advanceFrom(c);
+  save(c.id, { status: "skipped", decided_at: Date.now() }).then(render, () => {});
+  toast(`${first(c.name)} muted. Their texts won't show here.`, () => {
+    settings.muted = settings.muted.filter(g => g !== c.chat_guid); saveSettings();
+    save(c.id, { status: "open" }).then(() => { sel[tab] = c.id; remember(); render(); }, () => {});
+  });
+  render();
+}
+function startEdit(c) {
+  editing.add(c.id); focusId = c.id; moreOpen = null;
+  editText.set(c.id, (["failed", "stale"].includes(c.status) ? c.send_texts || c.draft : c.draft || []).join("\n"));
+  render();
+}
+function retry(c) {
+  const texts = c.send_texts || c.draft || [];
+  sel[tab] = c.id;
+  save(c.id, { status: "open", draft: texts, error: null }).then(() => send({ ...c, status: "open", draft: texts }), () => {});
+}
+
+/* ---------- data views ---------- */
+const kindOf = t => ({ wait: "reply", prom: "promise", drift: "drift" })[t];
+const kindTab = k => ({ reply: "wait", promise: "prom", drift: "drift" })[k];
+const LIVE = new Set(["queued", "sending", "failed", "stale"]);
+const rank = c => (c.priority || 0) * 1000 + (c.hours_waiting || 0);
+function isOpen(c, now = Date.now()) {
+  if (pending.has(c.id)) return false;
+  return c.status === "open" || (c.status === "snoozed" && (c.snooze_until || 0) <= now);
+}
+const deckFor = kind => [...cards.values()].filter(c => c.kind === kind && isOpen(c)).sort((a, b) => rank(b) - rank(a));
+const waitingCount = () => deckFor("reply").length;
+
+/* ---------- rendering: card ---------- */
+function thread(c) {
+  const msgs = c.context || [];
+  const shown = openThread.has(c.id) ? msgs : msgs.slice(-2);
+  return h("div", { class: "thread" },
+    msgs.length > shown.length && h("button", { class: "link", type: "button", onclick: () => { openThread.add(c.id); render(); } }, `Show ${msgs.length - shown.length} earlier`),
+    shown.map(m => h("div", { class: "msg" + (isMe(m) ? " me" : "") },
+      h("small", {}, `${isMe(m) ? "You" : m.from} · ${(m.at || "").slice(5)}`), m.text)));
+}
+function moreMenu(c) {
+  const d = h("details", { class: "more", ontoggle: e => { if (e.target.open) moreOpen = c.id; else if (moreOpen === c.id) moreOpen = null; } },
+    h("summary", { class: "btn ghost", "aria-label": "More actions" }, icon("more"), h("span", { class: "t" }, "More")),
+    h("div", { class: "menu", role: "menu" },
+      h("button", { class: "x", type: "button", "aria-label": "Close", onclick: () => { d.open = false; } }, icon("x")),
+      h("h3", {}, "Later"),
+      h("button", { class: "item", type: "button", onclick: () => later(c, nextMorning(), "tomorrow at 8:00") }, icon("clock"), "Tomorrow, 8:00"),
+      h("button", { class: "item", type: "button", onclick: () => later(c, nextMonday(), "Monday at 8:00") }, icon("clock"), "Monday, 8:00"),
+      h("hr"),
+      h("button", { class: "item", type: "button", onclick: () => star(c) }, icon("star"), isStarred(c) ? "Unstar person" : "Star person"),
+      c.kind === "reply" && h("button", { class: "item", type: "button", onclick: () => mute(c) }, icon("mute"), "Mute thread")));
+  if (moreOpen === c.id) d.open = true;
+  return d;
+}
+function friendlyError(err) {
+  if (!err) return "Messages didn't say why.";
+  if (/not found/i.test(err)) return "That chat isn't in Messages on this Mac.";
+  if (/-1743|not allowed|authoriz/i.test(err)) return "Your Mac blocked the app from using Messages. Allow it in System Settings, Privacy, Automation.";
+  if (/Messages error/i.test(err)) return "Messages couldn't deliver it.";
+  return "Messages couldn't reach this chat.";
+}
+function card(c, isNew) {
+  const ed = editing.has(c.id);
+  const old = (c.hours_waiting || 0) >= 168;
+  let meta;
+  if (c.kind === "promise") meta = [`You said this ${c.said_at ? "on " + fmtDay(new Date(c.said_at + "T12:00").getTime()) : "earlier"}`];
+  else if (c.kind === "drift") meta = [`Quiet for ${c.weeks_quiet} weeks`];
+  else meta = [c.is_group ? "Group" : "1:1", " · ", h("span", { class: old ? "old" : "" }, `waiting ${age(c.hours_waiting || 0)}`)];
+  if (c.lane && c.lane !== "personal") meta.push(` · ${c.lane.toUpperCase()}`);
+
+  const label = c.kind === "promise" ? "Follow-up" : c.kind === "drift" ? "Check-in" : "Reply";
+  let body;
+  if (ed) {
+    const preview = h("div", { class: "draft", "aria-hidden": "true" });
+    const paint = () => preview.replaceChildren(...textsFor(c).map(t => h("p", {}, t)));
+    const ta = h("textarea", { id: "ta-" + c.id, "aria-label": `Your text to ${c.name}. One text per line.`,
+      oninput: e => { editText.set(c.id, e.target.value); $("er-" + c.id).textContent = ""; paint(); },
+      onkeydown: e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(c); } if (e.key === "Escape") { editing.delete(c.id); render(); } } });
+    ta.value = editText.get(c.id) ?? "";
+    paint();
+    if (focusId === c.id) { focusId = null; queueMicrotask(() => ta.focus()); }
+    body = [ta, h("p", { class: "hint" }, "Each line goes out as its own text. ⌘ Enter sends."), h("p", { class: "err", id: "er-" + c.id, role: "alert" }), preview,
+      h("div", { class: "actions" },
+        h("button", { class: "btn primary", type: "button", onclick: () => send(c) }, icon("send"), "Send"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => { editing.delete(c.id); render(); } }, "Cancel"))];
+  } else if (LIVE.has(c.status)) {
+    const bad = c.status === "failed" || c.status === "stale";
+    body = [h("div", { class: "draft final" }, (c.send_texts || c.draft || []).map(t => h("p", {}, t))),
+      h("p", { class: bad ? "err" : "hint" },
+        c.status === "failed" ? `Didn't send to ${first(c.name)}. ${friendlyError(c.error)} Your text is saved: try again or edit it.`
+        : c.status === "stale" ? "Not sent: it waited over a day for your Mac. Send again if it still fits."
+        : c.status === "sending" ? "Sending through Messages" : isRelay ? "Sending now" : "Waiting for your Mac. Open Tendril on your Mac to send."),
+      bad && h("div", { class: "actions" },
+        h("button", { class: "btn primary", type: "button", onclick: () => retry(c) }, "Send again"),
+        h("button", { class: "btn", type: "button", onclick: () => startEdit(c) }, "Edit"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => skip(c) }, "Skip"))];
+  } else {
+    const draft = c.draft || [];
+    body = [
+      draft.length ? h("div", { class: "draft" }, draft.map(t => h("p", {}, t))) : h("p", { class: "hint" }, "No draft for this one. Write a reply or skip it."),
+      draft.length > 0 && h("p", { class: "draft-meta" }, `${label} draft`, c.score != null && [" · sounds like you ", h("b", {}, String(c.score))]),
+      h("div", { class: "actions" },
+        draft.length > 0 && h("button", { class: "btn primary", type: "button", onclick: () => send(c) }, icon("send"), "Send"),
+        h("button", { class: "btn" + (draft.length ? "" : " primary"), type: "button", onclick: () => startEdit(c) }, icon("edit"), draft.length ? "Edit" : "Write a reply"),
+        c.kind === "promise" && h("button", { class: "btn", type: "button", onclick: () => done(c) }, icon("check"), "Done"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => skip(c) }, c.kind === "promise" ? "Not a promise" : "Skip"),
+        h("span", { class: "grow" }),
+        moreMenu(c))];
+  }
+  return h("article", { class: "card" + (isNew ? " enter" : ""), "aria-label": c.name },
+    h("div", { class: "head" }, h("span", { class: "avatar big", "aria-hidden": "true" }, initials(c.name)),
+      h("div", { class: "who" }, h("h2", {}, c.name, isStarred(c) && icon("star")), h("p", { class: "meta" }, meta))),
+    c.note && h("p", { class: "note" }, c.note),
+    c.kind === "promise" && c.said && h("div", { class: "thread" }, h("div", { class: "msg me" }, h("small", {}, "You said"), c.said)),
+    c.context && c.context.length > 0 && thread(c),
+    body);
+}
+
+/* ---------- rendering: views ---------- */
+function outbox() {
+  const now = Date.now();
+  const items = [...cards.values()].filter(c => LIVE.has(c.status) || pending.has(c.id) || (c.status === "sent" && now - (c.sent_at || 0) < 10 * 60000))
+    .sort((a, b) => ["failed", "stale"].includes(b.status) - ["failed", "stale"].includes(a.status));
+  if (!items.length) return null;
+  return h("div", { class: "outbox", "aria-label": "Outbox" }, items.map(c => {
+    const bad = c.status === "failed" || c.status === "stale";
+    const st = pending.has(c.id) ? "Sending in 5 seconds" : bad ? (c.status === "stale" ? "Not sent: waited over a day" : "Didn't send")
+      : c.status === "sending" ? "Sending" : c.status === "sent" ? `Sent ${fmtTime(c.sent_at)}${c.delivered ? " · delivered" : ""}`
+      : isRelay ? "Sending now" : "Waiting for your Mac";
+    return h("div", { class: "ob" + (bad ? " bad" : c.status === "sent" ? " good" : "") }, h("b", {}, c.name), h("span", { class: "st" }, st),
+      bad && h("button", { class: "btn small primary", type: "button", onclick: () => retry(c) }, "Send again"),
+      bad && h("button", { class: "btn small", type: "button", onclick: () => { tab = kindTab(c.kind); sel[tab] = c.id; remember(); startEdit(c); } }, "Edit"));
+  }));
+}
+
+function rowFor(c, current) {
+  const last = c.kind === "promise" ? c.said : (c.context || []).filter(m => !isMe(m)).slice(-1)[0]?.text || c.note || "";
+  const ageText = c.kind === "reply" ? age(c.hours_waiting || 0) : c.kind === "drift" ? `${c.weeks_quiet} wk` : (c.said_at || "").slice(5);
+  return h("button", { class: "row", type: "button", "aria-current": String(current), onclick: () => { select(c); render(); } },
+    h("span", { class: "avatar", "aria-hidden": "true" }, initials(c.name)),
+    h("span", { style: "min-width:0" }, h("span", { class: "nm" }, c.name), h("span", { class: "snip" }, last)),
+    h("span", { class: "age" + ((c.hours_waiting || 0) >= 168 ? " old" : "") }, ageText));
+}
+
+function finishScreen() {
+  const now = new Date(), start = new Date(now); start.setHours(0, 0, 0, 0);
+  const today = [...cards.values()].filter(c => (c.decided_at || 0) >= start.getTime());
+  const sent = today.filter(c => ["sent", "queued", "sending"].includes(c.status)).length;
+  const cleared = today.filter(c => ["skipped", "done"].includes(c.status)).length;
+  const later = today.filter(c => c.status === "snoozed").length;
+  const hr = now.getHours();
+  const next = hr < 7 ? "7:00 this morning" : hr < 18 ? "18:00 today" : "7:00 tomorrow";
+  const queued = [...cards.values()].filter(c => ["queued", "sending"].includes(c.status)).length;
+  return h("div", { class: "finish" }, h("span", { class: "badge", "aria-hidden": "true" }, icon("check")),
+    h("h2", {}, "All caught up"),
+    (sent + cleared + later) > 0 && h("div", { class: "tally" },
+      h("span", {}, h("b", {}, String(sent)), " sent"), h("span", {}, h("b", {}, String(cleared)), " skipped or done"), h("span", {}, h("b", {}, String(later)), " for later")),
+    h("p", {}, queued && !isRelay ? `${queued} still waiting for your Mac to send. Next drafts at ${next}.` : `Next drafts at ${next}.`));
+}
+
+function deckView(kind) {
+  const list = deckFor(kind);
+  const wide = innerWidth >= 1000;
+  const parts = [kind === "reply" && outbox()];
+  let cur = cards.get(sel[tab]);
+  if (!cur || cur.kind !== kind || (!isOpen(cur) && !LIVE.has(cur.status) && !editing.has(cur.id))) cur = list[0];
+  if (cur && cur.id !== sel[tab]) { sel[tab] = cur.id; remember(); }
+  if (!cur) {
+    if (kind === "reply") parts.push(finishScreen());
+    else parts.push(h("div", { class: "finish" }, h("h2", {}, kind === "promise" ? "No open promises" : "Nobody has gone quiet"),
+      h("p", {}, kind === "promise" ? "When you text “I’ll…”, it shows up here until you mark it done."
+        : settings.starred.length ? "Your starred people are all recent." : "Star someone from a card’s More menu to get a check-in draft when you go quiet.")));
+    return parts;
+  }
+  const idx = list.findIndex(c => c.id === cur.id);
+  const isNew = lastShown !== cur.id; lastShown = cur.id;
+  const listEl = h("div", { class: "list" },
+    h("div", { class: "list-head" }, h("span", {}, `${list.length} ${kind === "reply" ? "waiting" : kind === "promise" ? "open" : "quiet"}`), "Closest people first"),
+    list.map(c => rowFor(c, c.id === cur.id)));
+  const nav = h("div", { class: "nav" },
+    h("span", { class: "count" }, idx >= 0 ? [h("b", {}, `${idx + 1} of ${list.length}`), list.length - idx - 1 ? ` · ${list.length - idx - 1} after this` : " · last one"] : "From your outbox"),
+    !wide && h("button", { class: "icon-btn", type: "button", "aria-label": listOpen ? "Back to the card" : "Show everyone waiting", "aria-pressed": String(listOpen),
+      onclick: () => { listOpen = !listOpen; render(); } }, icon(listOpen ? "x" : "list")),
+    h("button", { class: "icon-btn", type: "button", "aria-label": "Previous", disabled: idx <= 0, onclick: () => { select(list[idx - 1]); render(); } }, icon("left")),
+    h("button", { class: "icon-btn", type: "button", "aria-label": "Next", disabled: idx < 0 || idx >= list.length - 1, onclick: () => { select(list[idx + 1]); render(); } }, icon("right")));
+  const bar = h("div", { class: "progress-line", "aria-hidden": "true" }, h("i", { style: `width:${idx >= 0 ? ((idx + 1) / list.length) * 100 : 0}%` }));
+  const focus = h("div", { class: "focus" }, nav, bar, (!wide && listOpen) ? listEl : card(cur, isNew));
+  parts.push(wide ? h("div", { class: "deck split" }, listEl, focus) : h("div", { class: "deck" }, focus));
+  return parts;
+}
+
+function handledView() {
+  const now = Date.now(), all = [...cards.values()];
+  const handled = all.filter(c => ["sent", "skipped", "done", "answered"].includes(c.status) && now - (c.decided_at || c.sent_at || 0) < 2 * DAY)
+    .sort((a, b) => (b.decided_at || b.sent_at || 0) - (a.decided_at || a.sent_at || 0));
+  const snoozed = all.filter(c => c.status === "snoozed" && c.snooze_until > now).sort((a, b) => a.snooze_until - b.snooze_until);
+  return [h("p", { class: "sub" }, "Last two days"),
+    handled.length ? h("div", { class: "rows" }, handled.map(c => h("div", { class: "line" },
+      h("b", {}, c.name), { sent: "Sent", done: "Done", answered: "You replied in Messages" }[c.status] || "Skipped",
+      ["skipped", "done"].includes(c.status) && h("button", { class: "btn small", type: "button", onclick: () => reopen(c) }, "Undo"),
+      h("span", { class: "when" }, fmtDay(c.decided_at || c.sent_at)))))
+      : h("div", { class: "finish" }, h("h2", {}, "Nothing handled yet"), h("p", {}, "Sent, skipped and done cards show up here for two days.")),
+    snoozed.length > 0 && h("p", { class: "sub" }, `For later · ${snoozed.length}`),
+    snoozed.length > 0 && h("div", { class: "rows" }, snoozed.map(c => h("div", { class: "line" }, h("b", {}, c.name),
+      h("button", { class: "btn small", type: "button", onclick: () => reopen(c) }, "Bring back now"), h("span", { class: "when" }, "back " + fmtDay(c.snooze_until)))))];
+}
+
+function ago(ms) {
+  const d = Math.floor((Date.now() - ms) / DAY);
+  if (d < 1) return "today"; if (d < 2) return "yesterday"; if (d < 14) return `${d} days ago`;
+  if (d < 60) return `${Math.round(d / 7)} weeks ago`; return `${Math.round(d / 30)} months ago`;
+}
+function starGuid(p) {
+  if (settings.starred.some(s => s.guid === p.guid)) return;
+  settings.starred = [...settings.starred, { guid: p.guid, name: p.name, weeks: 4 }];
+  saveSettings().then(render);
+  toast(`${first(p.name)} starred. Check-in after 4 quiet weeks.`);
+}
+function personRow(p) {
+  return h("div", { class: "line" }, h("span", { class: "avatar", "aria-hidden": "true" }, initials(p.name)),
+    h("span", { style: "min-width:0;flex:1" }, h("b", {}, p.name), h("span", { class: "snipline" }, `Last texted ${ago(p.last)}`)),
+    h("button", { class: "btn small", type: "button", onclick: () => starGuid(p) }, icon("star"), "Star"));
+}
+function peopleResults() {
+  const starred = new Set(settings.starred.map(s => s.guid));
+  const pool = (directory?.people || []).filter(p => !starred.has(p.guid));
+  const q = peopleQuery.trim().toLowerCase();
+  const list = q ? pool.filter(p => p.name.toLowerCase().split(/[\s(),]+/).some(w => w.startsWith(q)) || p.name.toLowerCase().includes(q)).slice(0, 6)
+                 : [...pool].sort((a, b) => b.n - a.n).slice(0, 5);
+  const box = h("div", { class: "rows", id: "people-results" });
+  if (!directory) box.append(h("div", { class: "line" }, "Your contact list loads when the Mac app is open."));
+  else if (!list.length) box.append(h("div", { class: "line" }, q ? `No one you text matches “${peopleQuery.trim()}”.` : "Everyone you text most is already starred."));
+  else list.forEach(p => box.append(personRow(p)));
+  return [h("p", { class: "sub", id: "people-results-label" }, q ? "Matches" : "People you text most"), box];
+}
+function paintPeopleResults() {
+  const [label, box] = peopleResults();
+  $("people-results-label")?.replaceWith(label); $("people-results")?.replaceWith(box);
+}
+function peopleView() {
+  const all = [...cards.values()];
+  const byGuid = new Map((directory?.people || []).map(p => [p.guid, p]));
+  const search = h("div", { class: "search" },
+    h("label", { for: "people-q" }, "Add people to star"),
+    h("input", { id: "people-q", type: "search", placeholder: "Name, like Sam", autocomplete: "off", value: peopleQuery,
+      oninput: e => { peopleQuery = e.target.value; paintPeopleResults(); } }));
+  const starredRows = settings.starred.map((s, i) => h("div", { class: "line" },
+    h("span", { class: "avatar", "aria-hidden": "true" }, initials(s.name)),
+    h("span", { style: "min-width:0;flex:1 1 150px" }, h("b", {}, s.name || "Starred"),
+      byGuid.get(s.guid) && h("span", { class: "snipline" }, `Last texted ${ago(byGuid.get(s.guid).last)}`)),
+    h("label", { class: "sr" , for: "wk-" + i }, `Check in with ${s.name} after`),
+    h("select", { id: "wk-" + i, onchange: e => { s.weeks = +e.target.value; saveSettings(); } },
+      [2, 3, 4, 6, 8, 12].map(w => { const o = h("option", { value: w }, `After ${w} weeks`); o.selected = w === s.weeks; return o; })),
+    h("button", { class: "btn small ghost", type: "button", onclick: () => { settings.starred.splice(i, 1); saveSettings().then(render); } }, "Unstar")));
+  const mutedRows = settings.muted.map((g, i) => h("div", { class: "line" },
+    h("b", {}, byGuid.get(g)?.name || all.find(c => c.chat_guid === g)?.name || "A muted thread"), "Muted",
+    h("span", { class: "when" }), h("button", { class: "btn small", type: "button", onclick: () => { settings.muted.splice(i, 1); saveSettings().then(render); } }, "Unmute")));
+  const out = [search, ...peopleResults(),
+    h("p", { class: "sub" }, `Starred · ${settings.starred.length}`),
+    starredRows.length ? h("div", { class: "rows" }, starredRows)
+      : h("div", { class: "rows" }, h("div", { class: "line" }, "No one starred yet. Star someone above and you get a check-in draft when you go quiet.")),
+    mutedRows.length > 0 && h("p", { class: "sub" }, `Muted · ${mutedRows.length}`),
+    mutedRows.length > 0 && h("div", { class: "rows" }, mutedRows)];
+  if (desktop?.tray) {
+    const on = p => macPerms[p] === "granted";
+    out.push(h("p", { class: "sub" }, "This Mac"), h("div", { class: "rows" },
+      h("div", { class: "line" }, h("b", {}, "Menu bar count"), on("menu-bar") ? "On" : "Off",
+        h("span", { class: "when" }), !on("menu-bar") && h("button", { class: "btn small", type: "button", onclick: () => askMac(["menu-bar"]) }, "Turn on")),
+      h("div", { class: "line" }, h("b", {}, "Morning notification"), on("notifications") ? "On" : "Off",
+        h("span", { class: "when" }), !on("notifications") && h("button", { class: "btn small", type: "button", onclick: () => askMac(["notifications"]) }, "Turn on")),
+      h("div", { class: "line" }, h("b", {}, "Keyboard shortcuts"), h("span", { class: "when" }), h("button", { class: "btn small", type: "button", onclick: showKeys }, "Show"))));
+  }
+  return out;
+}
+
+function render() {
+  const n = waitingCount();
+  $("n-wait").textContent = n || ""; $("n-prom").textContent = deckFor("promise").length || ""; $("n-drift").textContent = deckFor("drift").length || "";
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  $("tally").replaceChildren(n ? h("b", {}, `${n} left`) : "All caught up");
+  $("relay-dot").className = "dot" + (isRelay ? " live" : "");
+  $("relay").textContent = isRelay ? "Sending on" : "Open Mac app to send";
+  $("relay-pill").title = isRelay ? "This Mac sends your texts." : relayDoc?.started_at
+    ? `Sending paused. The Mac app was last open ${fmtDay(relayDoc.started_at)}. Open Tendril on your Mac to send.`
+    : "Sending paused. Install and open Tendril on your Mac to send.";
+
+  if (tab === "ppl" && document.activeElement?.id === "people-q") return;   // don't rebuild the search box while he types
+  const view = tab === "done" ? handledView() : tab === "ppl" ? peopleView() : deckView(kindOf(tab));
+  $("view").replaceChildren(...view.flat().filter(Boolean));
+  const last = [...cards.values()].reduce((m, c) => Math.max(m, c.created_at || 0), 0);
+  $("foot").textContent = (last ? `Drafted ${fmtDay(last)}, ${fmtTime(last)}. ` : "") + "Nothing sends until you tap Send, and you get 5 seconds to undo."
+    + (versionDoc?.installed ? ` Tendril ${versionDoc.installed}.` : "");
+  const up = $("update");
+  up.hidden = !versionDoc?.behind;
+  if (versionDoc?.behind) up.replaceChildren(h("span", {}, `Tendril ${versionDoc.latest} is ready. Open Claude Code and say: `, h("b", {}, "update Tendril")),
+    h("button", { class: "btn small", type: "button", onclick: e => { navigator.clipboard?.writeText("update Tendril").then(() => { e.target.textContent = "Copied"; }, () => {}); } }, "Copy"));
+  if (desktop?.app?.dock) desktop.app.dock.setBadge(n ? String(n) : "").catch(() => {});
+  updateTray(n);
+}
+
+/* ---------- navigation, keys ---------- */
+document.querySelector(".tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tab]"); if (!b) return;
+  tab = b.dataset.tab; listOpen = false; moreOpen = null; remember(); render(); window.scrollTo({ top: 0 });
+});
+$("relay-pill").addEventListener("click", () => notice($("relay-pill").title, isRelay ? "" : "warn"));
+document.addEventListener("click", e => {   // a click outside an open More menu closes it without acting on what's underneath
+  const open = document.querySelector("details.more[open]");
+  if (open && !open.contains(e.target)) { e.preventDefault(); e.stopPropagation(); open.open = false; moreOpen = null; }
+}, true);
+function showKeys() {
+  const s = $("sheet");
+  s.replaceChildren(h("div", { class: "panel", role: "dialog", "aria-label": "Keyboard shortcuts" },
+    h("button", { class: "icon-btn", type: "button", "aria-label": "Close", style: "position:absolute;top:10px;right:10px", onclick: () => { s.hidden = true; } }, icon("x")),
+    h("h2", {}, "Keyboard shortcuts"),
+    h("dl", {}, [["Enter", "Send the draft"], ["E", "Edit"], ["S", "Skip"], ["L", "Later: tomorrow at 8:00"], ["← →", "Previous or next card"],
+      ["⌘ Enter", "Send while editing"], ["Esc", "Cancel or close"], ["?", "Show these shortcuts"]].map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]))));
+  s.hidden = false;
+  s.onclick = e => { if (e.target === s) s.hidden = true; };
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    if (!$("sheet").hidden) { $("sheet").hidden = true; return; }
+    const open = document.querySelector("details.more[open]"); if (open) { open.open = false; moreOpen = null; return; }
+  }
+  if (e.target.closest("textarea, input, select") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "?") { e.preventDefault(); showKeys(); return; }
+  const kind = kindOf(tab); if (!kind) return;
+  const list = deckFor(kind), c = cards.get(sel[tab]);
+  const i = list.findIndex(x => x.id === sel[tab]);
+  if (e.key === "ArrowRight") { if (i < list.length - 1) { select(list[i + 1]); render(); } }
+  else if (e.key === "ArrowLeft") { if (i > 0) { select(list[i - 1]); render(); } }
+  else if (!c || !isOpen(c) || e.target.closest("button, summary")) return;
+  else if (e.key === "Enter" && (c.draft || []).length) { e.preventDefault(); send(c); }
+  else if (e.key === "e" || e.key === "E") { e.preventDefault(); startEdit(c); }
+  else if (e.key === "s" || e.key === "S") skip(c);
+  else if (e.key === "l" || e.key === "L") later(c, nextMorning(), "tomorrow at 8:00");
+});
+addEventListener("resize", () => { if (!editing.size) render(); });
+
+/* ---------- Mac extras ---------- */
+let trayShown = null;
+function updateTray(n) {
+  if (!desktop?.tray || macPerms["menu-bar"] !== "granted") return;
+  const title = n ? `${n} waiting` : "Caught up";
+  if (title === trayShown) return;
+  trayShown = title;
+  desktop.tray.set({ title, toolTip: n ? `${n} people are waiting on a reply` : "Nobody is waiting on you", click: () => desktop.window.show().catch(() => {}) }).catch(() => {});
+}
+async function askMac(names) {
+  const res = await desktop.permissions.request(names).catch(() => null);
+  if (res) macPerms = { ...macPerms, ...res };
+  if (names.some(p => macPerms[p] === "denied")) notice("That stays off until you allow it in the app's Permissions.", "warn",
+    h("button", { class: "btn small", type: "button", onclick: () => desktop.permissions.manage().then(refreshPerms, () => {}) }, "Open permissions"));
+  trayShown = null; render(); maybeNotify();
+}
+async function refreshPerms() { macPerms = await desktop.permissions.state().catch(() => ({})); trayShown = null; render(); }
+function maybeNotify() {
+  if (!isRelay || macPerms.notifications !== "granted") return;
+  const newest = [...cards.values()].filter(c => c.status === "open").reduce((m, c) => Math.max(m, c.created_at || 0), 0);
+  let seen = 0; try { seen = +localStorage.getItem("notified") || 0; } catch {}
+  if (newest > seen && Date.now() - newest < 3 * 3600000) {
+    const n = waitingCount();
+    if (n) desktop.notification.show({ body: n === 1 ? "1 person is waiting on you." : `${n} people are waiting on you.` }).catch(() => {});
+    try { localStorage.setItem("notified", String(newest)); } catch {}
+  }
+}
+
+/* ---------- the Mac relay: only inside the installed app ---------- */
+function run(args) {
+  return new Promise(resolve => {
+    let out = "", err = "";
+    const p = desktop.childProcess.spawn(PY, args);
+    p.stdout.on("data", d => { out += d; });
+    p.stderr.on("data", d => { err += d; });
+    p.on("error", e => resolve({ code: -1, out: "", err: e.message }));
+    p.on("close", code => resolve({ code, out, err }));
+  });
+}
+const queue = []; let working = false;
+async function work() {
+  if (working) return; working = true;
+  while (queue.length) {
+    const id = queue.shift(), ref = db.collection("cards").doc(id);
+    try {
+      const lease = await ref.acquire({ holder: "mac-relay", ttlMs: 90000 });
+      if (!lease.acquired) continue;
+      const c = (await ref.get()).data();
+      if (!c || c.status !== "queued") continue;
+      if (Date.now() - (c.queued_at || 0) > DAY) { await ref.update({ status: "stale", updated_at: Date.now() }); continue; }
+      await ref.update({ status: "sending", updated_at: Date.now() });
+      const r = await run([SEND, c.chat_guid, ...c.send_texts]);
+      let res = {}; try { res = JSON.parse(r.out.trim().split("\n").pop() || "{}"); } catch {}
+      if (r.code === 0 || r.code === 3) {
+        await ref.update({ status: "sent", sent_at: Date.now(), delivered: r.code === 0, updated_at: Date.now() });
+        await db.doc("relay/status").set({ ...(relayDoc || {}), last_sent_at: Date.now() }).catch(() => {});
+        if (c.edited) run([LOG_EDIT, c.audience || "friends", (c.draft || []).join(" | "), c.send_texts.join(" | ")]);
+      } else {
+        await ref.update({ status: "failed", error: (res.error || r.err || `exit ${r.code}`).slice(0, 200), updated_at: Date.now() });
+      }
+    } catch (e) { notice("The Mac app couldn't finish a send. Close and reopen it; queued texts stay queued.", "warn"); }
+  }
+  working = false;
+}
+async function refreshDirectory() {   // the people list for search lives on the Mac; refresh it every 6 hours
+  const fresh = directory?.updated_at && Date.now() - directory.updated_at < 6 * 3600000;
+  if (fresh || !SCAN) return;
+  const r = await run([SCAN, "people"]);
+  try { const d = JSON.parse(r.out); if (d.people?.length) await db.doc("directory/people").set(d); } catch {}
+}
+async function checkUpdate() {   // read-only: asks GitHub whether a newer Tendril exists; updating stays the user's call
+  if (!UPDATE) return;
+  const r = await run([UPDATE]);
+  try { const d = JSON.parse(r.out); await db.doc("meta/version").set({ ...d, checked_at: Date.now() }); } catch {}
+}
+async function startRelay() {
+  const home = await desktop.os.homedir();
+  try { macConfig = JSON.parse(await desktop.fs.readFile(home + "/.tendril/config.json", "utf8")); }
+  catch { notice("Tendril isn't set up on this Mac yet. Open Claude Code and say: install Tendril.", "warn"); return; }
+  const base = macConfig.repo || home + "/.tendril/repo";
+  PY = macConfig.python || PY;
+  SEND = base + "/tendril/send.py"; LOG_EDIT = base + "/tendril/voice/log_edit.py";
+  SCAN = base + "/tendril/scan.py"; UPDATE = base + "/tendril/update_check.py";
+  isRelay = true;
+  checkUpdate(); setInterval(checkUpdate, 6 * 3600000);
+  refreshDirectory(); setInterval(refreshDirectory, 3600000);
+  db.doc("relay/status").set({ ...(relayDoc || {}), started_at: Date.now() }).catch(() => {});
+  db.collection("cards").where("status", "==", "queued").onSnapshot(snap => {
+    for (const d of snap.docs) if (!queue.includes(d.id)) queue.push(d.id);
+    setTimeout(work, 0);
+  }, () => notice("The Mac app stopped watching for sends. Close and reopen it.", "warn"));
+}
+
+/* ---------- boot ---------- */
+render();
+db = await claude.use("db");
+if (!db) { notice("Sign in to claude.ai to see your replies.", "warn"); }
+else {
+  const slow = setTimeout(() => notice("Can't reach your cards yet. They'll appear when the connection comes back."), 10000);
+  db.collection("cards").onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { clearTimeout(slow); if ($("notice").dataset.tone !== "warn") notice(""); }
+    cards.clear();
+    for (const d of snap.docs) cards.set(d.id, { id: d.id, ...d.data() });
+    if (!editing.size) render();
+    maybeNotify();
+  }, () => { clearTimeout(slow); notice("Your cards stopped loading. Reload the page.", "warn"); });
+  db.doc("settings/main").onSnapshot(s => {
+    const d = s.data() || {};
+    settings = { starred: [...(d.starred || [])], muted: [...(d.muted || [])] };
+    if (!editing.size) render();
+  }, () => {});
+  db.doc("relay/status").onSnapshot(s => { relayDoc = s.data() || null; if (!editing.size) render(); }, () => {});
+  db.doc("directory/people").onSnapshot(s => { directory = s.data() || null; if (!editing.size) render(); }, () => {});
+  db.doc("meta/version").onSnapshot(s => { versionDoc = s.data() || null; if (!editing.size) render(); }, () => {});
+
+  desktop = await claude.use("desktop");
+  if (desktop?.window) {
+    document.documentElement.classList.add("native");
+    // same options on every load, so the window is built once and never reloads in a loop
+    desktop.window.setOptions({ titleBarStyle: "hiddenInset", dragHeight: 0, vibrancy: "under-window", visualEffectState: "active",
+      width: 760, height: 920, minWidth: 380, minHeight: 520 }).catch(() => document.documentElement.classList.remove("native"));
+  }
+  if (desktop?.childProcess) {
+    macPerms = await desktop.permissions.state().catch(() => ({}));
+    const go = () => startRelay().then(() => { notice(""); render(); maybeNotify(); }, () => notice("The Mac app can't start its sender. Close and reopen it.", "warn"));
+    if (macPerms["full-access"] === "granted") go();
+    else {
+      const denied = macPerms["full-access"] === "denied";
+      // permission dialogs open only from a click in the window
+      notice(denied ? "Sending is turned off for this app." : "One step left: let this app send through Messages.", "warn",
+        h("button", { type: "button", class: "btn small primary", onclick: async () => {
+          if (denied) { await desktop.permissions.manage().catch(() => {}); macPerms = await desktop.permissions.state().catch(() => ({})); }
+          else { const r = await desktop.permissions.request(["full-access", "menu-bar", "notifications"]).catch(() => null); if (r) macPerms = r; }
+          if (macPerms["full-access"] === "granted") go(); else notice("Sending stays off until you allow it. Open the app's Permissions to change that.", "warn");
+          trayShown = null; render();
+        } }, denied ? "Open permissions" : "Allow sending"));
+    }
+  } else if ((await desktop?.install?.state().catch(() => "unavailable")) === "available") {
+    notice("Install the Mac app once so your Send taps go out through Messages.", "",
+      h("button", { type: "button", class: "btn small primary", onclick: () => desktop.install.request().catch(() => {}) }, "Install the Mac app"));
+  }
+  setInterval(() => { if (!editing.size && !document.querySelector("details.more[open]")) render(); }, 60000);
+}
+</script>

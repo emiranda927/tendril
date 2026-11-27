@@ -1,0 +1,41 @@
+# Tendril
+
+Keep your people close. Tendril finds the texts you haven't answered, drafts each reply in your own texting voice, and lets you **Send, Edit, Skip or save it for later** from your Mac or your phone. It closes the gap between "I should text them back" and actually doing it.
+
+- **Waiting:** one person at a time, oldest and closest first, with the conversation and a drafted reply.
+- **Promises:** things you said you'd do ("I'll call you tomorrow") until you mark them done.
+- **Check-ins:** a nudge and a drafted hello when you go quiet with someone you starred.
+- **Learns from you:** every edit you make teaches it your voice.
+- **Nothing sends without your tap,** and every send has 5 seconds to undo.
+
+## What you need
+
+- A Mac with Messages signed in to your Apple ID.
+- The [Claude desktop app](https://claude.ai/download) with a paid plan, which includes Claude Code.
+- About 20 minutes once.
+
+## Install
+
+1. Open the Claude desktop app and switch to the **Code** tab.
+2. Start a new session and paste:
+
+   > Install Tendril from https://github.com/emiranda927/tendril
+
+Claude does the rest and asks you three quick questions. It will ask you to give Claude **Full Disk Access** (so it can read Messages) and later to allow **sending through Messages**.
+
+## Update
+
+When a new version is out, Tendril shows **"Tendril x.y is ready"**. Open Claude Code and say:
+
+> update Tendril
+
+## Privacy
+
+- Your messages are read on your Mac only. Your voice model, edits and settings live in `~/.tendril` on your Mac.
+- Your cards (names, the last few messages of a waiting thread, the drafts) live in your own private Tendril app on claude.ai. Only you can open it.
+- Nothing personal ever goes to this repository or to the person who shared Tendril with you.
+- Drafting uses Claude, the same as asking Claude in a chat.
+
+## Remove it
+
+Ask Claude Code: "uninstall Tendril". It deletes the scheduled task, `~/.tendril`, and the `tendril` skill, and you can delete the Tendril app from your Claude artifacts.
