@@ -666,9 +666,12 @@ function thread(c) {
 }
 function moreMenu(c) {
   const d = h("details", { class: "more", ontoggle: e => { if (e.target.open) moreOpen = c.id; else if (moreOpen === c.id) moreOpen = null; } },
-    h("summary", { class: "more-btn", "aria-label": "More: later, star, mute" }, icon("more")),
+    h("summary", { class: "more-btn", "aria-label": "More: Ask Claude, later, star, mute" }, icon("more")),
     h("div", { class: "menu", role: "menu" },
       h("button", { class: "x", type: "button", "aria-label": "Close", onclick: () => { d.open = false; } }, icon("x")),
+      !asking.has(c.id) && h("button", { class: "item", type: "button", onclick: () => { d.open = false; moreOpen = null; asking.set(c.id, { hint: "" }); render(); $("ask-" + c.id)?.focus(); } },
+        icon("spark"), (c.draft || []).length ? "Ask Claude for a new draft" : "Ask Claude"),
+      !asking.has(c.id) && h("hr"),
       h("h3", {}, "Later"),
       h("button", { class: "item", type: "button", onclick: () => later(c, nextMorning(), "tomorrow at 8:00") }, icon("clock"), "Tomorrow, 8:00"),
       h("button", { class: "item", type: "button", onclick: () => later(c, nextMonday(), "Monday at 8:00") }, icon("clock"), "Monday, 8:00"),
@@ -726,6 +729,7 @@ function card(c, isNew) {
     const draft = c.draft || [];
     body = [
       h("div", { class: "draft-box" },
+        draft.length && asking.has(c.id) && askBox(c),
         draft.length ? [h("div", { class: "draft-head" }, h("span", { class: "chip" }, isEmail(c) ? "Draft reply" : label === "Reply" ? "Draft" : `${label} draft`),
             c.score != null && [h("span", {}, isEmail(c) ? "Sounds like your emails" : "Sounds like you"), meter(c.score)],
             isEmail(c) && h("span", { class: "reply-to" }, (c.cc || []).length || (c.to || []).length > 1 ? "Reply all" : "Reply")),
@@ -1364,7 +1368,8 @@ function askBox(c) {
     "aria-label": "What should Claude know? Optional.", disabled: !!a.busy, oninput: e => { a.hint = e.target.value; } });
   ta.value = a.hint || "";
   return h("div", { class: "ask-box" },
-    h("label", { class: "hint", for: "ask-" + c.id }, isRelay && !isEmail(c) ? "Claude reads the last 60 messages with them. Anything it should know? Optional." : "Anything Claude should know? Optional."),
+    h("label", { class: "hint", for: "ask-" + c.id }, (c.draft || []).length ? "What should change? Optional. Like: shorter, or say we leave at 9."
+      : isRelay && !isEmail(c) ? "Claude reads the last 60 messages with them. Anything it should know? Optional." : "Anything Claude should know? Optional."),
     ta,
     a.err && h("p", { class: "hint err", role: "alert" }, a.err),
     h("div", { class: "actions" },
@@ -1373,7 +1378,8 @@ function askBox(c) {
 }
 function askPrompt(c, messages, voice, examples, hint, feedback, me) {
   const email = isEmail(c);
-  return `${me} asked you to draft a reply they couldn't get a draft for. Think it through like a sharp friend who knows them, then write it in their voice. Nothing is sent without their tap.
+  const redo = (c.draft || []).length;
+  return `${me} asked you to ${redo ? "redo a draft reply they didn't like" : "draft a reply they couldn't get a draft for"}. Think it through like a sharp friend who knows them, then write it in their voice. Nothing is sent without their tap.
 
 Before writing, settle these:
 1. Read the thread and find the message they still owe a reply to. Say exactly what the other person asked or needs.
@@ -1383,7 +1389,7 @@ Before writing, settle these:
 5. Write the reply in their voice: what a person would actually text back, short and natural, answering the question directly.
 
 ${me}'s note: ${hint ? JSON.stringify(hint) : "(none)"}
-
+${redo ? `The draft they didn't like (write a better one, following their note): ${JSON.stringify(c.draft)}\n` : ""}
 Their ${email ? "email" : "texting"} rules (measured from their real ${email ? "emails" : "texts"}):
 ${voice || "(not set up yet: write plainly and briefly)"}
 
@@ -1436,7 +1442,7 @@ async function askClaude(c) {
     if (best) ({ out: draft, aud: audience, score, note } = best);
     if (!draft.length) { a.busy = false; a.err = note ? `Still no draft. ${note}` : "Still no draft. Add a line about what to say, then try again."; render(); return; }
     await save(c.id, { draft, score, note, audience: audience || null, asked_claude: true });
-    asking.delete(c.id);
+    asking.delete(c.id); render();
     toast(`Draft ready for ${first(c.name)}`);
   } catch (e) {
     a.busy = false; a.err = `Couldn’t draft: ${e?.message || "Claude didn’t answer"}. Try again in a minute.`; render();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.3 (2026-11-27)
+
+- New: **Ask Claude for a new draft** in a card's ⋯ menu, for any draft you don't like. Tell it what to change ("shorter", "say we leave at 9"). Your current draft stays on screen until the new one replaces it.
+- Fixed: the Ask Claude box stayed open after the draft arrived.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.3.2 (2026-11-27)
 
 - Ask Claude thinks before it drafts. It finds what the other person asked, treats your note as private context (never text to send), works out the answer from the thread, your note and general knowledge (like a drive time between two cities), then writes the reply in your voice. The card shows what it worked out. It uses Claude's strongest tier, so it takes a few seconds longer.
