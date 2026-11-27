@@ -964,8 +964,8 @@ async function runQuickScan() {
     await setScan({ state: "done", finished_at: Date.now(), added, closed, progress: "", error: null });
     toast(scanSummary({ added, closed }));
   } catch (e) {
-    await setScan({ state: "done", finished_at: Date.now(), added, closed, progress: "", error: (e?.message || "something went wrong").slice(0, 120) });
-    notice(`Scan didn’t finish: ${e?.message || "unknown error"}. Try again, or wait for the next scheduled run.`, "warn");
+    await setScan({ state: "done", finished_at: Date.now(), added, closed, progress: "", error: (e?.message || "Tendril hit an unexpected error. Try again in a minute").slice(0, 120) });
+    notice(`Scan didn’t finish: ${e?.message || "Tendril hit an unexpected error"}. Try again in a minute, or wait for the next scheduled run.`, "warn");
   } finally {
     scanning = false; render();
   }
