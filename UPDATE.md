@@ -11,7 +11,7 @@ The person said "update Tendril" (or Tendril showed "Tendril x.y is ready"). The
 3. **Refresh the install:** `python3 ~/.tendril/repo/install.py setup`. Every self-test must say ok; if one fails, stop and report it.
 4. **Read `CHANGELOG.md`** for every version newer than the one in step 1, and do any "Update steps" listed there, in order.
 5. **Refresh their app, only if it changed:** `git -C ~/.tendril/repo diff --quiet <old commit> HEAD -- app/page.html` exits 0 when the page is unchanged; then skip this step (each new app version makes the Mac app ask for Allow sending again). Otherwise read `artifact_url` from `~/.tendril/config.json`. Read the artifact first (Artifact tool, `action: "read"`) so the publish is allowed, copy `~/.tendril/repo/app/page.html` into your scratchpad, and publish it with `url` = that link and
-   `capabilities` = `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}, "desktop": {}}`.
+   `capabilities` = `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}, "desktop": {}, "sample": {}}`.
    Never publish without `url`: that would create a second, empty app.
 6. **Refresh the scheduled task:** update the task named in config `task_id` (default "tendril") with `prompt` = the full text of `~/.tendril/repo/runbook/task-prompt.md`.
 7. **Record it:** ArtifactData `set`, collection `meta`, doc_id `version`: `{"installed": "<new VERSION>", "latest": "<new VERSION>", "behind": false, "checked_at": <now ms>}`.

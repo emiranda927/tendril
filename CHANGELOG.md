@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5 (2026-11-27)
+
+- New: **Scan now** at the top of the app. On the Mac it scans Messages right away, closes cards you already answered, and drafts new replies in your voice. On the phone it asks your Mac to run the scan. Promises and check-ins still come from the 7:00 and 18:00 runs.
+- The app now uses Claude for these drafts, so the first Scan now asks you to allow it.
+
+Update steps: publish the app with the capabilities in UPDATE.md step 5 (they now include "sample"). Then quit Tendril, open it again, and click Allow sending once.
+
 ## 1.0.4 (2026-11-27)
 
 - Promises: catches far more ways of committing to something. Plans you proposed ("let's grab coffee Friday"), follow-ups ("I can call you after"), obligations ("I need to call the bank"), and a yes to something someone asked you for. Looks back 30 days instead of 14, and checks the next few messages to see whether it's already done.

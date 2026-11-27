@@ -70,7 +70,7 @@ Tell them: "Now I'll learn how you text, from your sent messages. Nothing leaves
 
 1. Copy `~/.tendril/repo/app/page.html` into your scratchpad (the Artifact tool publishes files from the working directory or the scratchpad).
 2. Publish it with the Artifact tool (a new artifact, so no `url`): `icon` "leaf", and
-   `capabilities` = `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}, "desktop": {}}`.
+   `capabilities` = `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}, "desktop": {}, "sample": {}}`.
 3. Save the link: `python3 ~/.tendril/repo/install.py set artifact_url "<the link>"`.
 4. Seed it with ArtifactData `set` (each takes the artifact `url`, a `collection` and a `doc_id`):
    - collection `settings`, doc_id `main`: `{"starred": [], "muted": []}`
@@ -95,6 +95,7 @@ Tell them, as numbered steps:
 3. **On the phone:** open the same link in the Claude iPhone app. Taps on Send there go out through the Mac whenever the Tendril window is open.
 4. **Try it:** pick a card, tap **Send**, and watch it move to the outbox and then "Sent".
 5. **Star** the people they want to stay close to under **People**.
+6. **Scan now** (top of the app) looks for new texts any time. The first time, it asks to let Tendril use Claude for drafting; click Allow.
 
 Then tell them how updates work: when a new version is ready, Tendril shows "Tendril x.y is ready". They open Claude Code and say "update Tendril".
 
