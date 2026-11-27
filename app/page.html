@@ -221,6 +221,7 @@
   .sheet dt { font-family: var(--mono); font-size: 13px; color: var(--accent); }
   .sheet dd { margin: 0; }
 
+  @media (max-width: 400px) { .card .actions > .btn:not(.primary) svg { display: none; } }
   @media (max-width: 640px) {
     .tabs { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; border-radius: 22px 22px 0 0; z-index: 6; border-width: 1px 0 0;
       backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
@@ -230,7 +231,9 @@
     .card { padding: 16px; gap: 14px; }
     .pill.relay span.t { display: none; }
     .btn.primary { flex: 1 1 96px; }
-    .card .actions > .btn { flex: 1 1 auto; }
+    .card .actions > .btn:not(.ghost) { flex: 1 1 0; min-width: max-content; }
+    .btn.primary { padding: 0 16px; }
+    .card .actions > .btn.ghost, .card .actions > .more { flex: 0 0 auto; }
     .more summary .t { display: none; }
     .actions .grow { display: none; }
     .btn { padding: 0 14px; }

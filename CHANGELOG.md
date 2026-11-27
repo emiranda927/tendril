@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 (2026-11-27)
+
+- Phones: Send, Edit, Skip and More stay on one line on most iPhones.
+
+Update steps: none beyond UPDATE.md.
+
 ## 1.0.0 (2026-11-27)
 
 First shared release.
