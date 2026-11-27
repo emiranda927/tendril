@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1 (2026-11-27)
+
+- Less low-value email. Tendril now reads only Gmail's Primary tab, checks whether you've ever emailed the sender, and skips mail where a reply would only be "thanks, noted": updates, closing notes, notifications, mass mail, cold outreach. A sender you've never emailed needs to ask you something specific.
+- New: **Mute sender** in an email card's ⋯ menu. Their mail stops showing up; unmute under People.
+- Fixed: in the Mac app the selected filter chip (All, Texts, Email) and the undo toast showed as a black shape with no text.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.4.0 (2026-11-27)
 
 - Ask Claude on your Mac now runs Claude Code. It can search the web and open pages, it knows what your CLAUDE.md and Claude memory say about your people, and it reads up to 200 messages of the chat or the whole email thread. This run of Claude Code has only web tools, so it can read but never send. On your phone, Ask Claude works as before.
