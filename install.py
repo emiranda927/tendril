@@ -94,7 +94,7 @@ def set_value(key, value):
 REQUIRED = ["VERSION", "INSTALL.md", "UPDATE.md", "CHANGELOG.md", "app/page.html", "runbook/DRAFTING.md", "runbook/task-prompt.md",
             "skills/tendril/SKILL.md", "skills/tendril/voice-template.md",
             "tendril/common.py", "tendril/scan.py", "tendril/send.py", "tendril/find_chat.py", "tendril/learn.py", "tendril/update_check.py",
-            "tendril/voice/extract.py", "tendril/voice/pairs.py", "tendril/voice/features.py", "tendril/voice/model.py",
+            "tendril/voice/extract.py", "tendril/voice/pairs.py", "tendril/voice/features.py", "tendril/voice/email_features.py", "tendril/voice/model.py",
             "tendril/voice/score.py", "tendril/voice/log_edit.py", "tendril/voice/rules.py"]
 
 
@@ -113,6 +113,8 @@ def selftest():
     for script in ("common.py", "scan.py", "learn.py", "update_check.py"):
         r = subprocess.run([sys.executable, os.path.join(REPO, "tendril", script), "selftest"], capture_output=True, text=True)
         results[script] = "ok" if r.returncode == 0 else (r.stderr or r.stdout)[-300:]
+    r = subprocess.run([sys.executable, os.path.join(REPO, "tendril", "voice", "email_features.py")], capture_output=True, text=True)
+    results["email_features.py"] = "ok" if r.returncode == 0 else (r.stderr or r.stdout)[-300:]
     r = subprocess.run([sys.executable, os.path.join(REPO, "tendril", "send.py")], capture_output=True, text=True)
     results["send.py"] = "ok" if "Usage" in (r.stdout + r.stderr) or "send.py" in (r.stdout + r.stderr) else (r.stderr or r.stdout)[-200:]
     return results

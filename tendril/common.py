@@ -54,6 +54,23 @@ def data(name):
     return os.path.join(DATA, name)
 
 
+def channel_data(channel, name):
+    """Texting data sits in data/; email data in data/email/, so the two voices never mix."""
+    if channel == "email":
+        os.makedirs(os.path.join(DATA, "email"), mode=0o700, exist_ok=True)
+        return os.path.join(DATA, "email", name)
+    return data(name)
+
+
+def channel_arg(argv):
+    """Pull --channel email|text out of argv; returns (channel, remaining argv)."""
+    if "--channel" in argv:
+        i = argv.index("--channel")
+        ch = argv[i + 1] if i + 1 < len(argv) else "text"
+        return ch, argv[:i] + argv[i + 2:]
+    return "text", argv
+
+
 def chat_db():
     return sqlite3.connect(f"file:{CHAT_DB}?mode=ro", uri=True)
 

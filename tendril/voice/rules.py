@@ -68,7 +68,52 @@ def build():
     return "\n".join(lines)
 
 
+def build_email():
+    cfg = C.config()
+    D = lambda n: C.channel_data("email", n)
+    prof = json.load(open(D("profile.json")))["all"]
+    model = json.load(open(D("model.json")))
+    pairs = [json.loads(l) for l in open(D("pairs.jsonl"))]
+    bodies = [p["reply"][0] for p in pairs if p.get("reply")]
+    greet = Counter(re.sub(r"[^\w]", "", b.strip().split(None, 1)[0]).capitalize() for b in bodies if b.strip())
+    closes = Counter()
+    for b in bodies:
+        lines = [l.strip() for l in b.strip().splitlines() if l.strip()]
+        if len(lines) >= 2 and len(lines[-2].split()) <= 3:
+            closes[lines[-2].rstrip(",")] += 1
+    short = [b for b in bodies if 15 <= len(b.split()) <= 70 and not re.search(r"https?://|\d{4,}", b)]
+    random.Random(5).shuffle(short)
+    ex = "\n\n".join("> " + b.strip().replace("\n", "\n> ") for b in short[:2])
+    lines = [f"# How {cfg['name'] or 'they'} write{'s' if cfg['name'] else ''} email", "",
+             f"Measured from {prof['n']} emails they sent. Email voice model accuracy (AUC): {model.get('cv_auc')}. "
+             "Separate from their texting voice. Their own words below are examples, never templates.", "",
+             "## Register", "",
+             f"1. **Greeting.** {pct(prof['greeting'])} open with one; most often: {', '.join(w for w, _ in greet.most_common(3))}.",
+             f"2. **Sign-off.** {pct(prof['signoff'])} close with one; most often: {', '.join(w for w, _ in closes.most_common(3)) or 'none'}, then their first name.",
+             f"3. **Length.** About {prof['words'] * 100:.0f} words, {prof['paragraphs'] * 3:.1f} paragraphs, {prof['sent_len'] * 20:.0f} words a sentence. {pct(prof['short_para'])} of paragraphs are short (25 words or fewer).",
+             f"4. **Contractions:** about {prof['contraction']:.1f} per 10 words. **Questions:** {prof['question']:.2f} per sentence. **Exclamation marks:** {prof['excl']:.2f} per sentence.",
+             f"5. **Lists:** {pct(prof['bullets'])} of emails use a numbered or bulleted list.",
+             f"6. **Parentheses:** {pct(prof['parens'])}. **Emoji:** {pct(prof['emoji'])}.",
+             "", "## Things they rarely or never do", ""]
+    rare = [("em or en dashes", prof["dash"]), ("semicolons", prof["semicolon"]), ("assistant phrasing (I hope this finds you well, don't hesitate to reach out)", prof["assistant"])]
+    lines += [f"- {n} ({pct(v)})" for n, v in rare if v < 0.1]
+    if ex:
+        lines += ["", "## Two of their emails", "", ex]
+    return "\n".join(lines) + "\n"
+
+
 if __name__ == "__main__":
+    ch, rest = C.channel_arg(sys.argv[1:])
+    if ch == "email":
+        text = build_email()
+        if "--print" in rest:
+            print(text)
+        else:
+            path = C.channel_data("email", "voice.md")
+            with open(path, "w") as f:
+                f.write(text)
+            print(json.dumps({"file": path, "lines": text.count("\n") + 1}))
+        sys.exit()
     text = build()
     if "--print" in sys.argv:
         print(text)

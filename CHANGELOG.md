@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 (2026-11-27)
+
+Email, through the Gmail connector in Claude. Optional: texts work as before without it.
+
+- Email cards sit in the same Waiting queue as texts. A green bubble on the photo marks a text, a red envelope an email. Filter chips (All, Texts, Email) show up once you have an email waiting.
+- An email card shows the subject, who else is on it, the thread without quoted history, and a drafted reply. Reply sends it from your Gmail, replying to everyone on the thread, after the same 5 seconds to undo. "Open in Gmail" opens the thread.
+- Your email voice is learned separately from how you text: Mac app, People, This Mac, **Learn my email voice**. It reads up to 120 emails you sent, about 3 minutes. Your edits to email drafts teach it, the same as texts.
+- Scan now checks Gmail too: emails from the last 3 weeks addressed to you where the last message isn't yours, skipping newsletters and automated mail.
+
+Update steps: publish the app (UPDATE.md step 5; the new capabilities add Gmail). Then, to use email: connect Gmail in Claude, open the Tendril Mac app, People, and click Learn my email voice.
+
 ## 1.1.0 (2026-11-27)
 
 Polish, from the Claude Design proposal. Same app, rough edges sanded down.

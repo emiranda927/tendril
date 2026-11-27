@@ -32,4 +32,5 @@ Runs at 07:00 and 18:00 as the scheduled task created during install. Fills the 
 9. **Prune.** Delete cards with status sent, skipped, done, answered, dismissed or stale whose `decided_at` (or `updated_at`) is over 30 days old.
 10. **People list.** If `directory/people` is missing or its `updated_at` is over 6 hours old, write `python3 ~/.tendril/repo/tendril/scan.py people` output to it (collection `directory`, doc_id `people`) with `ArtifactData set` (via a temp file).
 11. **Write** with `ArtifactData batch` (50 per batch, pin every existing document). Save settings/main if `muted` changed.
-12. **Finish.** `rm -rf ~/.tendril/data/tmp`. Report counts only: new cards, closed, pruned, edits learned. No names or message text.
+12. **Email.** Skip it. The Tendril app scans Gmail itself when the person taps Scan now, drafts in the person's email voice and imports their email edits.
+13. **Finish.** `rm -rf ~/.tendril/data/tmp`. Report counts only: new cards, closed, pruned, edits learned. No names or message text.

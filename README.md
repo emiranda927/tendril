@@ -5,6 +5,7 @@ Keep your people close. Tendril finds the texts you haven't answered, drafts eac
 - **Waiting:** one person at a time, oldest and closest first, with the conversation and a drafted reply.
 - **Promises:** things you said you'd do ("I'll call you tomorrow") until you mark them done.
 - **Check-ins:** a nudge and a drafted hello when you go quiet with someone you starred.
+- **Email too (optional):** connect Gmail in Claude and Tendril drafts replies to emails waiting on you, in your email voice, learned separately from how you text. A green bubble marks a text, a red envelope an email.
 - **Learns from you:** every edit you make teaches it your voice.
 - **Nothing sends without your tap,** and every send has 5 seconds to undo.
 

@@ -10,10 +10,14 @@ import json, math, os, random, statistics as st, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from features import NAMES, features  # noqa: E402
 import common as C  # noqa: E402
 
-D = C.data
+CHANNEL, _rest = C.channel_arg(sys.argv[1:])
+if CHANNEL == "email":
+    from email_features import NAMES, features  # noqa: E402
+else:
+    from features import NAMES, features  # noqa: E402
+D = lambda name: C.channel_data(CHANNEL, name)
 pairs = {json.loads(l)["pid"]: json.loads(l) for l in open(D("pairs.jsonl"))}
 drafts = {d["pid"]: d["reply"] for d in json.load(open(D("drafts.json")))}
 pids = sorted(p for p in drafts if p in pairs)

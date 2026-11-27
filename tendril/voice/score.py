@@ -14,8 +14,13 @@ import json, math, os, re, sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
-from features import features  # noqa: E402
 import common as C  # noqa: E402
+
+CHANNEL, _argv = C.channel_arg(sys.argv[1:])
+if CHANNEL == "email":
+    from email_features import features  # noqa: E402
+else:
+    from features import features  # noqa: E402
 
 FIX = {
     "msgs": "match how many texts you usually send per reply",
@@ -45,6 +50,14 @@ FIX = {
     "you": "less 'you'-centred phrasing",
     "we": "fewer we/us/our",
     "straight_apos": "use the curly apostrophe ’ (iPhone types it)",
+    # email
+    "paragraphs": "match how many paragraphs you usually write", "sent_len": "match your usual sentence length",
+    "greeting": "open the way you usually do (Hi Name, or no greeting)", "greet_hi": "match your greeting word",
+    "greet_hey": "match your greeting word", "signoff": "sign off the way you usually do",
+    "signoff_best": "match your sign-off word", "signoff_thanks": "match your sign-off word",
+    "contraction": "match how often you use contractions", "bullets": "use lists only when you usually would",
+    "i_start": "match how often sentences start with I", "parens": "match your use of parentheses",
+    "short_para": "match how short your paragraphs usually are",
 }
 FAILS = [
     (re.compile(r"[—–]"), "em/en dash: phones rarely type one"),
@@ -58,25 +71,29 @@ def main(argv):
     to = "all"
     if argv[:1] == ["--to"]:
         to, argv = argv[1], argv[2:]
-    msgs = [l for l in sys.stdin.read().splitlines() if l.strip()] if argv in ([], ["-"]) else argv
+    if CHANNEL == "email":   # one email body: argv joined, or stdin as-is
+        msgs = [sys.stdin.read()] if argv in ([], ["-"]) else ["\n".join(argv)]
+    else:
+        msgs = [l for l in sys.stdin.read().splitlines() if l.strip()] if argv in ([], ["-"]) else argv
     if not msgs:
         sys.exit(__doc__)
-    m = json.load(open(C.data("model.json")))
-    prof = json.load(open(C.data("profile.json")))
+    m = json.load(open(C.channel_data(CHANNEL, "model.json")))
+    prof = json.load(open(C.channel_data(CHANNEL, "profile.json")))
     ref = prof.get(to) if prof.get(to, {}).get("n") else prof["all"]   # an empty audience falls back to all texts
     r = features(msgs)
     contrib = {f: m["w"][f] * (r[f] - m["mu"][f]) / m["sd"][f] for f in m["features"]}
     score = 100 / (1 + math.exp(-(m["b"] + sum(contrib.values()))))
 
-    fails = [why for rx, why in FAILS if any(rx.search(x) for x in msgs)]
+    rules = FAILS if CHANNEL == "text" else FAILS[:2]   # email clients type straight apostrophes; don't fail on them
+    fails = [why for rx, why in rules if any(rx.search(x) for x in msgs)]
     print(f"SCORE {score:.0f}/100  (audience: {to}; your real replies median {m['median_real']}, default drafts {m['median_draft']})")
     for why in dict.fromkeys(fails):
         print(f"  FAIL {why}")
     for f, c in sorted(contrib.items(), key=lambda kv: kv[1])[:3]:
         if c < -0.3:
-            print(f"  TELL {f}: draft {r[f]:.2f}, your {to} texts {ref[f]:.2f}. {FIX.get(f, '')}")
+            print(f"  TELL {f}: draft {r[f]:.2f}, your {to if CHANNEL == 'text' else 'usual'} {'texts' if CHANNEL == 'text' else 'emails'} {ref[f]:.2f}. {FIX.get(f, '')}")
     sys.exit(1 if fails else 2 if score < 50 else 0)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main(_argv)

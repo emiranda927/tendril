@@ -41,6 +41,10 @@ Audiences (`score.py --to` takes these): `partner`, `family`, `friends`, `group`
 5. **Score:** `python3 ~/.tendril/repo/tendril/voice/score.py --to <audience> "text one" "text two"`. Exit 1 is a FAIL: fix it. Exit 2 is below 50: rewrite using the TELL lines. Very short texts (three words or fewer) score noisily; judge those by the rules.
 6. **Put it on a card**, don't send it. In a chat, show the draft and tell the user it's waiting in Tendril, or that they can copy it.
 
+## Email
+
+Email is a separate voice. Read `~/.tendril/data/email/voice.md` before drafting an email, score with `python3 ~/.tendril/repo/tendril/voice/score.py --channel email "<whole body>"`, and retrain with `learn.py retrain --channel email`. The Tendril app scans Gmail, drafts email cards and replies through the person's Gmail connector, only on their Reply tap. Never call the Gmail `reply` or `send_message` tool from a chat or a scheduled run to answer for them.
+
 ## Photos
 
 A message may carry photos. To react to one, convert and look at it: `sips -s format jpeg -Z 900 "<path>" --out <scratch>/p.jpg`, read it, delete the jpg. Describe it in a few plain words in the card's context ("[Photo: smoked turkey]"). Never store file paths in the app's database.

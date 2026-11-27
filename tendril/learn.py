@@ -7,6 +7,8 @@
                                         you replied in Messages yourself: log your real reply against our draft
   learn.py selftest
 
+Add --channel email to work on the email voice (data/email/) instead of texting.
+
 Three signals feed it: edits made in the app before Send (log_edit.py, called by the Mac app),
 replies you wrote yourself instead of using the card (answered), and the corpus refresh in SKILL.md.
 """
@@ -16,8 +18,9 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import common as C  # noqa: E402
 
-EDITS = C.data("edits.jsonl")
-MODEL = C.data("model.json")
+CHANNEL, ARGV = C.channel_arg(sys.argv[1:])
+EDITS = C.channel_data(CHANNEL, "edits.jsonl")
+MODEL = C.channel_data(CHANNEL, "model.json")
 
 
 def load_edits():
@@ -42,11 +45,13 @@ def examples(n):
 
 
 def retrain():
+    if not os.path.exists(os.path.join(os.path.dirname(MODEL), "pairs.jsonl")):
+        print(f"No {CHANNEL} voice yet."); return
     n = len(load_edits())
     trained = json.load(open(MODEL)).get("n_edits", 0) if os.path.exists(MODEL) else 0
     if n <= trained:
         print(f"Model is current ({n} edits)."); return
-    r = subprocess.run([sys.executable, os.path.join(HERE, "voice", "model.py")], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, os.path.join(HERE, "voice", "model.py"), "--channel", CHANNEL], capture_output=True, text=True)
     line = [l for l in r.stdout.splitlines() if "CV AUC" in l]
     print(f"Retrained on {n} edits. {line[0].strip() if line else r.stderr[-300:]}")
 
@@ -92,7 +97,7 @@ def selftest():
 
 
 if __name__ == "__main__":
-    a = sys.argv[1:]
+    a = ARGV
     if a[:1] == ["examples"]:
         examples(int(a[a.index("--n") + 1]) if "--n" in a else 12)
     elif a[:1] == ["retrain"]:
