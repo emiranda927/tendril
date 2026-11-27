@@ -1414,11 +1414,15 @@ Return only JSON:
  "missing": "the one fact only ${me} can give, or empty",
  ${email ? '"body": "the full email reply, or empty"' : `"audience": one of ${JSON.stringify(AUDIENCES)},\n "texts": ["one to three short texts, or none"]`}}`;
 }
-let claudeBin = null;
+let claudeBin = "", claudeFail = "";
 async function findClaude() {   // Claude Code on this Mac: web search, memory and CLAUDE.md for Ask Claude
-  if (claudeBin !== null) return claudeBin;
-  try { claudeBin = (await desktop.childProcess.exec("/bin/zsh -lc 'command -v claude'", { timeout: 15000 })).stdout.trim().split("\n").pop() || ""; }
-  catch { claudeBin = ""; }
+  if (claudeBin) return claudeBin;
+  const home = await desktop.os.homedir();
+  claudeBin = "";
+  for (const p of [macConfig.claude_bin, home + "/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude", home + "/.claude/local/claude"].filter(Boolean)) {
+    try { if ((await desktop.childProcess.exec(`test -x '${p.replace(/'/g, "")}'`, { timeout: 5000 })).code === 0) { claudeBin = p; break; } } catch {}
+  }
+  if (!claudeBin) try { claudeBin = (await desktop.childProcess.exec("/bin/zsh -lic 'command -v claude'", { timeout: 15000 })).stdout.trim().split("\n").pop() || ""; } catch {}
   if (!claudeBin.startsWith("/") || claudeBin.includes("'")) claudeBin = "";
   return claudeBin;
 }
@@ -1430,14 +1434,25 @@ async function claudeCode(bin, prompt, email) {
   // Only web tools exist in this run, and saved permission lists are ignored, so it can read but never send.
   const cmd = `'${bin}' -p --output-format json --json-schema '${schema}' --tools WebSearch,WebFetch --allowedTools WebSearch,WebFetch --setting-sources "" --max-turns 12`;
   const home = await desktop.os.homedir();
-  const r = await desktop.childProcess.exec(cmd, { cwd: macConfig.claude_cwd || home, input: prompt, timeout: 300000 });
-  try { const d = JSON.parse(r.stdout); return d.is_error ? null : (d.structured_output || JSON.parse(d.result)); } catch { return null; }
+  let r, why = "";
+  try { r = await desktop.childProcess.exec(cmd, { cwd: macConfig.claude_cwd || home, input: prompt, timeout: 300000 }); }
+  catch (e) { why = e?.message || String(e); }
+  if (r) try {
+    const d = JSON.parse(r.stdout);
+    if (!d.is_error && (d.structured_output || d.result)) return d.structured_output || JSON.parse(d.result);
+    why = d.result || d.subtype || "no answer";
+  } catch { why = (r.stderr || r.stdout || `exit ${r.code}`).trim().slice(-300); }
+  db.doc("meta/ask").set({ error: String(why).slice(0, 300), bin, at: Date.now() }).catch(() => {});
+  claudeFail = `Claude Code didn’t answer (${String(why).slice(0, 80)}), so this draft has no web search or memory.`;
+  return null;
 }
 async function askClaude(c) {
   const a = asking.get(c.id); if (!a || a.busy) return;
   a.busy = true; a.err = ""; render();
   try {
     const cli = isRelay ? await findClaude() : "";
+    claudeFail = isRelay && !cli ? "Claude Code isn’t installed where Tendril can find it, so this draft has no web search or memory." : "";
+    if (isRelay && !cli) db.doc("meta/ask").set({ error: "claude not found", at: Date.now() }).catch(() => {});
     let messages = c.context || [], voice = "", examples = "";
     if (isRelay) {
       const home = await desktop.os.homedir(), d = home + "/.tendril/data" + (isEmail(c) ? "/email" : "");
@@ -1472,7 +1487,7 @@ async function askClaude(c) {
       if (!out.length) { note = r?.missing || r?.answer || note; break; }
       let sc = { code: 0, out: "" };
       if (isRelay) sc = await run([BASE + "/tendril/voice/score.py", ...(email ? ["--channel", "email"] : ["--to", aud]), ...out]);
-      const cand = { out, aud, score: parseScore(sc.out), note: r?.answer ? `Worked out: ${r.answer}` : note };
+      const cand = { out, aud, score: parseScore(sc.out), note: [r?.answer ? `Worked out: ${r.answer}` : note, claudeFail].filter(Boolean).join(" ") };
       if (!best || (cand.score ?? 0) > (best.score ?? 0)) best = cand;
       if (sc.code === 0) break;
       feedback = sc.out.split("\n").filter(l => /FAIL|TELL/.test(l)).join("\n");

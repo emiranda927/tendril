@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.2 (2026-11-27)
+
+- Fixed: Ask Claude on the Mac couldn't find Claude Code when it was installed in `~/.local/bin` (the usual place), so it fell back to Claude without web search or memory and didn't say so. Tendril now checks the usual install folders, and if Claude Code still can't run, the card says why.
+- New setting `claude_bin`: the full path to Claude Code, for an unusual install.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.4.1 (2026-11-27)
 
 - Less low-value email. Tendril now reads only Gmail's Primary tab, checks whether you've ever emailed the sender, and skips mail where a reply would only be "thanks, noted": updates, closing notes, notifications, mass mail, cold outreach. A sender you've never emailed needs to ask you something specific.

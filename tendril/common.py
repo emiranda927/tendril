@@ -18,6 +18,7 @@ OTP = re.compile(r"(code|verification|passcode|otp|one-time)\D{0,40}\d{4,8}", re
 
 DEFAULTS = {
     "name": "",                # the user's first name, for prompts and notes
+    "claude_bin": "",          # full path to Claude Code if it isn't in ~/.local/bin, /opt/homebrew/bin or /usr/local/bin
     "claude_cwd": "",          # folder Ask Claude runs Claude Code in (its memory is per folder); empty = home
     "partner": [],             # contact names that count as "partner" for the voice model
     "family": [],              # contact or group names that count as "family"
