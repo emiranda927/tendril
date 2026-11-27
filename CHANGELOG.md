@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3 (2026-11-27)
+
+- Fixed: "Allow sending" could loop when the Claude app answered "not known yet" (still loading, or another organization selected). Tendril now waits for a real answer and says exactly what to do.
+- New: right after you allow sending, Tendril asks macOS for permission to control Messages, instead of failing at your first send.
+- New: Check sending (People, This Mac) tests each permission on this Mac and names the fix, with a button to the right System Settings page.
+
+Update steps: after updating, quit Tendril, open it again and click Allow sending once.
+
 ## 1.0.2 (2026-11-27)
 
 - Fixed: a fresh install failed at the voice step because `voice/pairs.py` was missing from the repo.

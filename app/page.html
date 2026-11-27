@@ -801,7 +801,7 @@ function showSendingSetup() {
 const SETTINGS_AUTOMATION = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation";
 const SETTINGS_DISK = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
 async function checkMessagesControl(showNotice) {
-  // a harmless read that makes macOS ask "Claude wants to control Messages" now, not at the first send
+  // a harmless read, so macOS asks "Claude wants to control Messages" here instead of at the first send
   const r = await runCmd("/usr/bin/osascript", ["-e", 'tell application "Messages" to get name']);
   messagesOk = r.code === 0;
   if (!messagesOk && showNotice) {
