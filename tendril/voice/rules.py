@@ -88,7 +88,7 @@ def build_email():
              f"Measured from {prof['n']} emails they sent. Email voice model accuracy (AUC): {model.get('cv_auc')}. "
              "Separate from their texting voice. Their own words below are examples, never templates.", "",
              "## Register", "",
-             f"1. **Greeting.** {pct(prof['greeting'])} open with one; most often: {', '.join(w for w, _ in greet.most_common(3))}.",
+             f"1. **Greeting.** {pct(prof['greeting'])} open with one; most often: {', '.join(w for w, _ in greet.most_common(4) if w)}.",
              f"2. **Sign-off.** {pct(prof['signoff'])} close with one; most often: {', '.join(w for w, _ in closes.most_common(3)) or 'none'}, then their first name.",
              f"3. **Length.** About {prof['words'] * 100:.0f} words, {prof['paragraphs'] * 3:.1f} paragraphs, {prof['sent_len'] * 20:.0f} words a sentence. {pct(prof['short_para'])} of paragraphs are short (25 words or fewer).",
              f"4. **Contractions:** about {prof['contraction']:.1f} per 10 words. **Questions:** {prof['question']:.2f} per sentence. **Exclamation marks:** {prof['excl']:.2f} per sentence.",

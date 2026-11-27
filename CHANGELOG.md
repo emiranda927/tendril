@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 (2026-11-27)
+
+- Fixed: your email voice rules could list an empty greeting.
+- Fixed: training files the app writes are now readable by your account only.
+
 ## 1.3.0 (2026-11-27)
 
 - Promises and Handled are one tab now: open promises first, what you handled in the last two days below.

@@ -18,6 +18,9 @@ if CHANNEL == "email":
 else:
     from features import NAMES, features  # noqa: E402
 D = lambda name: C.channel_data(CHANNEL, name)
+for _f in ("pairs.jsonl", "gen-input.json", "drafts.json"):   # the app writes these 0644; keep them private
+    if os.path.exists(D(_f)):
+        os.chmod(D(_f), 0o600)
 pairs = {json.loads(l)["pid"]: json.loads(l) for l in open(D("pairs.jsonl"))}
 drafts = {d["pid"]: d["reply"] for d in json.load(open(D("drafts.json")))}
 pids = sorted(p for p in drafts if p in pairs)
