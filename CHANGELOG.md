@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.4 (2026-11-27)
+
+- Fixed: a scan cut off by an app reload stayed "running" forever, showing "Drafting email 1 of 8" with Scan now greyed out. The Mac app now clears it, and the phone stops showing it after 5 minutes.
+- Fixed: one slow Gmail or Claude call could hold up a whole scan. Each call now has a time limit (Gmail 90 seconds, Claude 2 minutes, Ask Claude 3 minutes), and an email that times out is skipped until the next scan.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.3.3 (2026-11-27)
 
 - New: **Ask Claude for a new draft** in a card's ⋯ menu, for any draft you don't like. Tell it what to change ("shorter", "say we leave at 9"). Your current draft stays on screen until the new one replaces it.

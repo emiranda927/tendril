@@ -947,7 +947,7 @@ function settingsView() {
 function render() {
   const n = waitingCount();
   const sl = $("scan-label"), sb = $("scan-btn");
-  const busy = scanning || scanDoc?.state === "running" || (scanDoc?.state === "requested" && Date.now() - (scanDoc.requested_at || 0) < 10 * 60000);
+  const busy = scanning || (scanDoc?.state === "running" && Date.now() - (scanDoc.updated_at || 0) < 5 * 60000) || (scanDoc?.state === "requested" && Date.now() - (scanDoc.requested_at || 0) < 10 * 60000);
   sl.textContent = busy ? "Scanning" : "Scan now"; sb.disabled = busy; sb.setAttribute("aria-busy", String(busy)); sb.classList.toggle("busy", busy);
   $("n-wait").textContent = n || ""; $("n-prom").textContent = deckFor("promise").length || ""; $("n-drift").textContent = deckFor("drift").length || "";
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
@@ -1165,7 +1165,7 @@ Return only JSON:
 async function draftOne(w, voice, examples, tmp) {
   let best = null, feedback = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await sample.json(draftPrompt(w, voice, examples, feedback), { modelTier: "default", cache: false });
+    const r = await within(sample.json(draftPrompt(w, voice, examples, feedback), { modelTier: "default", cache: false }), 120000, "Claude");
     if (!r || r.skip) return { skip: true, reason: r?.skip_reason || "" };
     const texts = (r.texts || []).map(t => String(t).trim()).filter(Boolean).slice(0, 2);
     if (!texts.length) return { ...r, texts: [], score: null };
@@ -1252,7 +1252,7 @@ async function runQuickScan() {
 async function gmail(tool, args) {
   mcp = mcp || await claude.use("mcp");
   if (!mcp) throw new Error("Gmail isn’t available in this view");
-  try { return (await mcp.callTool(GMAIL, tool, args)).payload || {}; }
+  try { return (await within(mcp.callTool(GMAIL, tool, args), 90000, "Gmail")).payload || {}; }
   catch (e) {
     const code = e?.code || "";
     if (["server_not_connected", "needs_reauth", "not_granted", "approval_required"].includes(code)) throw new Error("connect Gmail in Claude’s settings");
@@ -1301,7 +1301,8 @@ async function scanEmail(home) {
     await setScan({ progress: `Drafting email ${i + 1} of ${fresh.length}…` });
     const id = `e-${t.id}-${m.id}`, ref = db.collection("cards").doc(id);
     if ((await ref.get()).exists) continue;
-    const full = await gmail("get_thread", { threadId: t.id, messageFormat: "PLAIN_TEXT" });
+    let full;
+    try { full = await gmail("get_thread", { threadId: t.id, messageFormat: "PLAIN_TEXT" }); } catch { continue; }
     const names = {}; for (const msg of full.messages || []) for (const a of msg.addressDisplayNames || []) names[gnorm(a.emailAddress)] = a.displayName;
     const ctx = (full.messages || []).slice(-3).map(msg => ({ from: mine(msg.sender) ? "You" : (names[gnorm(msg.sender)] || msg.sender), me: mine(msg.sender),
       at: isoAt(msg.date), text: cleanEmail(msg.plaintextBody || msg.snippet || "").slice(0, 2500) }));
@@ -1348,7 +1349,7 @@ async function draftEmail(w, voice, examples) {
   if (!sample) throw { code: "not_granted" };
   let best = null, feedback = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await sample.json(emailPrompt(w, voice, examples, feedback), { modelTier: "default", cache: false });
+    const r = await within(sample.json(emailPrompt(w, voice, examples, feedback), { modelTier: "default", cache: false }), 120000, "Claude");
     if (!r || r.skip) return { skip: true, reason: r?.skip_reason || "" };
     const body = String(r.body || "").trim();
     if (!body) return { ...r, body: "", score: null };
@@ -1428,7 +1429,7 @@ async function askClaude(c) {
     const email = isEmail(c), me = macConfig.name || "the user";
     let draft = [], score = null, note = c.note || "", audience = c.audience, feedback = "", best = null;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const r = await sample.json(askPrompt(c, messages, voice, examples, a.hint.trim(), feedback, me), { modelTier: "complex", cache: false });
+      const r = await within(sample.json(askPrompt(c, messages, voice, examples, a.hint.trim(), feedback, me), { modelTier: "complex", cache: false }), 180000, "Claude");
       const out = email ? [String(r?.body || "").trim()].filter(Boolean) : (r?.texts || []).map(t => String(t).trim()).filter(Boolean).slice(0, 3);
       const aud = email ? null : AUDIENCES.includes(r?.audience) ? r.audience : (c.is_group ? "group" : "friends");
       if (!out.length) { note = r?.missing || r?.answer || note; break; }
@@ -1564,6 +1565,7 @@ async function importEmailEdits() {   // email edits made on any device wait in 
 }
 
 /* ---------- the Mac relay: only inside the installed app ---------- */
+const within = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} took over ${Math.round(ms / 1000)} seconds`)), ms))]);
 function run(args) { return runCmd(PY, args); }
 function runCmd(cmd, args) {
   return new Promise(resolve => {
@@ -1572,7 +1574,8 @@ function runCmd(cmd, args) {
     p.stdout.on("data", d => { out += d; });
     p.stderr.on("data", d => { err += d; });
     p.on("error", e => resolve({ code: -1, out: "", err: e.message }));
-    p.on("close", code => resolve({ code, out, err }));
+    p.on("close", code => { clearTimeout(t); resolve({ code, out, err }); });
+    const t = setTimeout(() => { try { p.kill?.(); } catch {} resolve({ code: -1, out, err: err + " timed out after 10 minutes" }); }, 600000);
   });
 }
 const queue = []; let working = false;
@@ -1625,6 +1628,7 @@ async function startRelay() {
   db.doc("meta/scan").onSnapshot(s => {   // a phone asked for a scan: this Mac runs it
     const d = s.data();
     if (d?.state === "requested" && !scanning) runQuickScan();
+    else if (d?.state === "running" && !scanning) setScan({ state: "done", progress: "", finished_at: Date.now() });   // a scan cut off by a reload: clear it
   }, () => {});
   refreshDirectory(); setInterval(refreshDirectory, 3600000);
   db.doc("relay/status").set({ ...(relayDoc || {}), started_at: Date.now() }).catch(() => {});
