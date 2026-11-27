@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 (2026-11-27)
+
+Polish, from the Claude Design proposal. Same app, rough edges sanded down.
+
+- Header: one status capsule (Mac on or off, with Scan now inside it) instead of three separate pills.
+- Progress: "3 of 8 waiting" with its bar; list, previous and next joined into one control.
+- Cards: a soft color per person, the More menu beside the name, day headers in the conversation like Messages, a "Draft" tag with a 5-step voice meter, and even Send, Edit and Skip buttons.
+- Phone tab bar: icons with labels and small count badges.
+- Undo toast: two lines and a countdown ring, so names are never cut off.
+- Mac window: tabs in the title bar, keyboard keys shown on the buttons, and a Later button on the card.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.0.6 (2026-11-27)
 
 - Fixed: new chats you hadn't written in yet (a new group with family, a first text from a contact) were skipped as if from strangers. Now only chats where nobody is in your Contacts and you've never written are skipped.

@@ -227,44 +227,153 @@
   .check.bad .mark-ok { background: var(--danger-bg); color: var(--danger); }
   .mark-ok svg { width: 14px; height: 14px; stroke-width: 2.4; }
 
-  @media (max-width: 400px) { .card .actions > .btn:not(.primary) svg { display: none; } }
-  @media (max-width: 640px) {
-    .tabs { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; border-radius: 22px 22px 0 0; z-index: 6; border-width: 1px 0 0;
-      backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-      padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
-    .tabs button { flex-direction: column; gap: 0; font-size: 12px; min-height: 48px; }
-    .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
-    .card { padding: 16px; gap: 14px; }
-    .pill.relay span.t, #scan-btn span.t { display: none; }
-    #scan-btn { padding: 0; }
-    .btn.primary { flex: 1 1 96px; }
-    .card .actions > .btn:not(.ghost) { flex: 1 1 0; min-width: max-content; }
-    .btn.primary { padding: 0 16px; }
-    .card .actions > .btn.ghost, .card .actions > .more { flex: 0 0 auto; }
-    .more summary .t { display: none; }
-    .actions .grow { display: none; }
-    .btn { padding: 0 14px; }
-    /* the More menu opens inline under the actions on phones, so it can never hang off the screen */
-    .more[open] { flex-basis: 100%; }
-    .more[open] > summary { display: flex; margin-left: auto; width: fit-content; }
-    .menu { position: relative; right: auto; bottom: auto; width: 100%; min-width: 0; margin-top: 8px; }
-    .tabs button { flex: 1 1 0; min-width: 0; padding: 0 2px; }
+  /* ---------- 1.1 polish (Claude Design proposal "Tendril polish proposal") ---------- */
+  :root {
+    --t0bg: #f3e3d6; --t0fg: #7a4320; --t1bg: #dfe7f6; --t1fg: #2a4475; --t2bg: #efe2f1; --t2fg: #6b2f73;
+    --t3bg: #e2efe0; --t3fg: #2f5a26; --t4bg: #f4ecd2; --t4fg: #634e0e; --t5bg: #d9eee8; --t5fg: #1b5747;
+    --chip: #e3f0e8; --chip-fg: #0d5634; --mine: #dcefe3; --card-shadow: 0 1px 2px rgba(20,60,40,.06), 0 18px 40px rgba(20,60,40,.10);
   }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --t0bg: #3a2a1e; --t0fg: #f0c9a8; --t1bg: #1d2a3f; --t1fg: #b9cdf2; --t2bg: #33213a; --t2fg: #e2bdea;
+      --t3bg: #1f3321; --t3fg: #b7deae; --t4bg: #36301a; --t4fg: #eadb9c; --t5bg: #173431; --t5fg: #a7e0d3;
+      --chip: #163626; --chip-fg: #a8edc8; --mine: rgba(94,212,154,.16); --card-shadow: 0 18px 40px rgba(0,0,0,.45);
+    }
+  }
+  :root[data-theme="dark"] {
+    --t0bg: #3a2a1e; --t0fg: #f0c9a8; --t1bg: #1d2a3f; --t1fg: #b9cdf2; --t2bg: #33213a; --t2fg: #e2bdea;
+    --t3bg: #1f3321; --t3fg: #b7deae; --t4bg: #36301a; --t4fg: #eadb9c; --t5bg: #173431; --t5fg: #a7e0d3;
+    --chip: #163626; --chip-fg: #a8edc8; --mine: rgba(94,212,154,.16); --card-shadow: 0 18px 40px rgba(0,0,0,.45);
+  }
+
+  /* header: one status capsule */
+  .bar { flex-wrap: nowrap; padding: 4px; }
+  .brand { font-size: 19px; letter-spacing: -.02em; }
+  .mark { width: 30px; height: 30px; }
+  .status { display: flex; align-items: center; height: 44px; border-radius: 999px; background: var(--solid); border: 1px solid var(--line); padding: 0 0 0 14px; gap: 4px; flex: none; }
+  .status-text { border: 0; background: none; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--fg-2); min-height: 44px; padding: 0 4px 0 0; cursor: pointer; white-space: nowrap; }
+  .status .dot { width: 7px; height: 7px; }
+  .scan { min-width: 44px; height: 44px; border: 0; background: none; padding: 0 6px 0 0; display: grid; place-items: center; cursor: pointer; color: var(--chip-fg); }
+  .scan-ic { height: 32px; min-width: 32px; border-radius: 999px; background: var(--chip); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; box-sizing: border-box; font-size: 12.5px; font-weight: 500; }
+  .scan svg.i { width: 16px; height: 16px; stroke-width: 2; }
+  .scan .t { display: none; }
+  .scan:disabled { cursor: default; }
+  @media (prefers-reduced-motion: no-preference) { .scan.busy svg { animation: spin 1s linear infinite; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* tabs: segmented control on wide screens, icon bar on phones */
+  .tabs { border-radius: 14px; background: var(--them); border: 0; padding: 3px; gap: 2px; }
+  .tabs button { border-radius: 11px; gap: 7px; }
+  .tabs button[aria-selected="true"] { background: var(--pop); color: var(--fg); box-shadow: 0 1px 2px rgba(20,60,40,.12); }
+  .tabs svg.ti { display: none; width: 22px; height: 22px; stroke-width: 1.9; }
+  .tabs .n { font-family: var(--font); font-size: 12px; font-weight: 600; min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px; box-sizing: border-box;
+    background: var(--chip); color: var(--chip-fg); display: inline-grid; place-items: center; line-height: 1; }
+  .tabs .n:empty { display: none; }
+  .tabs button[aria-selected="true"] .n { background: var(--accent); color: var(--on-accent); }
+
+  /* progress row: count + bar, nav joined into one control */
+  .nav { gap: 12px; }
+  .nav .count { flex: 1; min-width: 0; display: grid; gap: 7px; margin: 0; }
+  .seg { display: flex; border-radius: 999px; background: var(--solid); border: 1px solid var(--line); flex: none; }
+  .seg button { width: 44px; height: 44px; border: 0; background: none; color: var(--fg); display: grid; place-items: center; cursor: pointer; border-radius: 999px; }
+  .seg button:disabled { opacity: .35; cursor: default; }
+  .seg .sep { width: 1px; background: var(--line); margin: 10px 0; }
+
+  /* card */
+  .card { border-radius: 26px; padding: 18px; gap: 14px; box-shadow: var(--card-shadow); }
+  .avatar.t0 { background: var(--t0bg); color: var(--t0fg); } .avatar.t1 { background: var(--t1bg); color: var(--t1fg); }
+  .avatar.t2 { background: var(--t2bg); color: var(--t2fg); } .avatar.t3 { background: var(--t3bg); color: var(--t3fg); }
+  .avatar.t4 { background: var(--t4bg); color: var(--t4fg); } .avatar.t5 { background: var(--t5bg); color: var(--t5fg); }
+  .avatar.big { width: 46px; height: 46px; }
+  .meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+  .meta svg.i { width: 13px; height: 13px; stroke-width: 2; }
+  .meta .strong { color: var(--fg); font-weight: 500; }
+  .head .more { flex: none; }
+  .more-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--them); color: var(--fg-2); display: grid; place-items: center; cursor: pointer; }
+  .more[open] .more-btn { background: var(--chip); color: var(--chip-fg); }
+  .menu { top: calc(100% + 8px); bottom: auto; right: 0; z-index: 8; }
+  .link { min-height: 44px; }
+  .day { justify-self: center; font-size: 12px; font-weight: 500; color: var(--fg-3); padding-top: 4px; }
+  .msg.me { background: var(--mine); }
+  .draft-box { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 6px; justify-items: end; }
+  .draft-box .hint { justify-self: start; }
+  .draft-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fg-2); }
+  .chip { font-weight: 600; color: var(--chip-fg); background: var(--chip); border-radius: 999px; padding: 2px 8px; }
+  .meter { display: flex; gap: 3px; }
+  .meter i { width: 14px; height: 5px; border-radius: 3px; background: var(--line); }
+  .meter i.on { background: var(--accent); }
+  .draft p { background: color-mix(in srgb, var(--accent) 11%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+  .draft.final p { background: var(--accent); border-color: var(--accent); }
+
+  /* actions: even grid, Send twice as wide */
+  .acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .acts .btn { border-radius: 14px; min-height: 48px; padding: 0 8px; width: 100%; min-width: 0; }
+  .acts .btn.primary { grid-column: span 2; padding: 0 12px; }
+  .acts .btn.ghost { background: var(--them); color: var(--fg-2); border: 0; }
+  .kbd { display: none; font: 500 12px var(--mono); padding: 2px 6px; border-radius: 5px; background: var(--them); color: var(--fg-2); }
+  .btn.primary .kbd { background: rgba(0,0,0,.22); color: inherit; }
+  .wide-only { display: none !important; }
+
+  /* list rows */
+  .row[aria-current="true"] { background: var(--pop); box-shadow: 0 1px 2px rgba(20,60,40,.1); }
+  .row .age { font-family: var(--font); }
+
+  /* toast: two lines, countdown ring on Undo */
+  .toast { border-radius: 16px; padding: 8px 8px 8px 16px; gap: 12px; width: min(440px, calc(100vw - 32px)); box-sizing: border-box; }
+  .toast .tt { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
+  .toast .tt b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toast .tt small { font-size: 12.5px; opacity: .78; }
+  .toast button { border-radius: 12px; min-height: 40px; display: flex; align-items: center; gap: 8px; }
+  .toast .ring { width: 16px; height: 16px; flex: none; }
+  .toast .ring circle { fill: none; stroke: currentColor; stroke-width: 2.5; opacity: .3; }
+  .toast .ring circle.prog { opacity: 1; stroke-dasharray: 50.3; stroke-dashoffset: 0; stroke-linecap: round; }
+  @media (prefers-reduced-motion: no-preference) { .toast .ring circle.prog { animation: ring 5s linear forwards; } }
+  @keyframes ring { to { stroke-dashoffset: 50.3; } }
+
+  /* Mac window and other wide screens: tabs move into the title bar, keys show on buttons */
+  @media (min-width: 1000px) {
+    .top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 16px; }
+    .bar { display: contents; }
+    .brand { order: 1; } .tabs { order: 2; justify-self: center; margin: 0; } .status { order: 3; }
+    .tabs button { flex: none; padding: 0 14px; min-height: 44px; }
+    .scan .t { display: inline; }
+    .scan-ic { padding: 0 10px; }
+    .wide-only { display: flex !important; }
+    .acts .btn { min-height: 44px; }
+    .deck.split .list { background: none; border: 0; border-radius: 0; border-right: 1px solid var(--line); padding: 0 12px 0 0; }
+    :root.native .top { padding-left: 88px; app-region: drag; }
+    :root.native .top button, :root.native .top .tabs { app-region: no-drag; }
+  }
+  @media (min-width: 1000px) and (hover: hover) and (pointer: fine) { .kbd { display: inline-block; } }
+
+  @media (max-width: 640px) {
+    .tabs { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; z-index: 6; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      border-radius: 0; border-top: 1px solid var(--line); background: var(--pop); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+      padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px)); }
+    .tabs button { position: relative; flex-direction: column; gap: 3px; min-height: 52px; min-width: 0; padding: 4px 0; font-size: 12px; border-radius: 12px; }
+    .tabs button[aria-selected="true"] { background: none; box-shadow: none; color: var(--chip-fg); font-weight: 600; }
+    .tabs svg.ti { display: block; }
+    .tabs .n { position: absolute; top: 2px; left: calc(50% + 5px); }
+    .toast { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+    .card { padding: 16px; }
+  }
+  @media (max-width: 360px) { .status-text #relay { display: none; } .status { padding-left: 12px; } }
 </style>
 
 <header class="top">
   <div class="bar">
     <div class="brand"><span class="mark" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 21.5C4.5 12 9 5.5 15.5 4.6c3.8-.5 5.6 2 5 4.6-.6 2.6-3.6 3.4-5.1 1.7-1.2-1.3-.4-3.4 1.4-3.1"/></svg></span>Tendril</div>
-    <span class="pill" id="tally">Loading</span>
-    <button class="pill" type="button" id="scan-btn" aria-label="Scan now for new texts"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg><span class="t" id="scan-label">Scan now</span></button>
-    <button class="pill relay" type="button" id="relay-pill"><span class="dot" id="relay-dot"></span><span class="t" id="relay">Sending</span></button>
+    <div class="status">
+      <button type="button" class="status-text" id="relay-pill"><span class="dot" id="relay-dot"></span><span id="relay">Mac off</span></button>
+      <button type="button" class="scan" id="scan-btn" aria-label="Scan now for new texts"><span class="scan-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg><span class="t" id="scan-label">Scan now</span></span></button>
+    </div>
   </div>
   <nav class="tabs" role="tablist" aria-label="Sections">
-    <button role="tab" data-tab="wait">Waiting <span class="n" id="n-wait"></span></button>
-    <button role="tab" data-tab="prom">Promises <span class="n" id="n-prom"></span></button>
-    <button role="tab" data-tab="drift">Check-ins <span class="n" id="n-drift"></span></button>
-    <button role="tab" data-tab="done">Handled</button>
-    <button role="tab" data-tab="ppl">People</button>
+    <button role="tab" data-tab="wait"><svg class="i ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg><span class="lbl">Waiting</span><span class="n" id="n-wait"></span></button>
+    <button role="tab" data-tab="prom"><svg class="i ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="lbl">Promises</span><span class="n" id="n-prom"></span></button>
+    <button role="tab" data-tab="drift"><svg class="i ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg><span class="lbl">Check-ins</span><span class="n" id="n-drift"></span></button>
+    <button role="tab" data-tab="done"><svg class="i ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg><span class="lbl">Handled</span></button>
+    <button role="tab" data-tab="ppl"><svg class="i ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span class="lbl">People</span></button>
   </nav>
 </header>
 
@@ -308,7 +417,7 @@ const ICON = {
   send: "M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z", edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z",
   clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
   star: "M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z", mute: "M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6",
-  x: "M18 6L6 18M6 6l12 12", check: "M20 6L9 17l-5-5",
+  x: "M18 6L6 18M6 6l12 12", check: "M20 6L9 17l-5-5", skip: "M5 12h14M13 6l6 6-6 6",
 };
 const icon = (name, cls = "i") => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", cls); s.setAttribute("aria-hidden", "true");
@@ -322,6 +431,19 @@ function age(hours) {
   return d < 14 ? `${d} day${d > 1 ? "s" : ""}` : `${Math.round(d / 7)} weeks`;
 }
 const initials = name => (name || "?").replace(/[^\p{L}\s]/gu, "").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "#";
+const tintFor = name => "t" + [...(name || "?")].reduce((a, ch) => (a * 31 + ch.codePointAt(0)) >>> 0, 7) % 6;
+function dayLabel(at) {   // "2026-11-26 18:12" -> "Yesterday 6:12 PM", "Wednesday", "Nov 13"
+  const d = new Date((at || "").replace(" ", "T")); if (isNaN(d)) return "";
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / DAY);
+  const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (days <= 0) return `Today ${t}`; if (days === 1) return `Yesterday ${t}`;
+  if (days < 7) return d.toLocaleDateString([], { weekday: "long" });
+  return d.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+const meter = score => h("span", { class: "meter", role: "img", "aria-label": `${score} out of 100` },
+  [0, 1, 2, 3, 4].map(i => h("i", { class: score >= 20 * i + 10 ? "on" : "" })));
+const kbd = k => h("span", { class: "kbd", "aria-hidden": "true" }, k);
 const first = name => (name || "them").split(/[\s(,]/)[0];
 function notice(text, tone, ...extra) { const n = $("notice"); n.hidden = !text; n.dataset.tone = tone || ""; n.replaceChildren(text || "", ...extra.filter(Boolean)); }
 const isMe = m => m.me === true || m.from === "You";
@@ -337,10 +459,13 @@ async function saveSettings() {
 }
 
 /* ---------- toast with undo ---------- */
-function toast(text, undoFn) {
+function toast(text, undoFn, sub) {
   const t = $("toast"); clearTimeout(toastTimer);
-  t.replaceChildren(...[h("span", {}, text), undoFn && h("button", { type: "button", onclick: () => { hideToast(); undoFn(); } }, "Undo"),
-    undoFn && h("i", { class: "bar5", "aria-hidden": "true" })].filter(Boolean));
+  const ring = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 20 20"); s.setAttribute("class", "ring"); s.setAttribute("aria-hidden", "true");
+    s.innerHTML = '<circle cx="10" cy="10" r="8"/><circle class="prog" cx="10" cy="10" r="8" transform="rotate(-90 10 10)"/>'; return s; };
+  t.replaceChildren(...[h("span", { class: "tt" }, h("b", {}, text), sub && h("small", {}, sub)),
+    undoFn && h("button", { type: "button", onclick: () => { hideToast(); undoFn(); } }, ring(), "Undo")].filter(Boolean));
   t.hidden = false;
   toastTimer = setTimeout(hideToast, 5000);
 }
@@ -369,7 +494,7 @@ function send(c) {
     render();
   }, 5000);
   pending.set(c.id, { timer, texts });
-  toast(`Sending to ${first(c.name)} in 5 seconds`, () => { clearTimeout(timer); pending.delete(c.id); sel[tab] = c.id; remember(); render(); });
+  toast(`Sending to ${first(c.name)}`, () => { clearTimeout(timer); pending.delete(c.id); sel[tab] = c.id; remember(); render(); }, "in 5 seconds");
   render();
 }
 function decide(c, patch, msg) {
@@ -434,12 +559,15 @@ function thread(c) {
   const shown = openThread.has(c.id) ? msgs : msgs.slice(-2);
   return h("div", { class: "thread" },
     msgs.length > shown.length && h("button", { class: "link", type: "button", onclick: () => { openThread.add(c.id); render(); } }, `Show ${msgs.length - shown.length} earlier`),
-    shown.map(m => h("div", { class: "msg" + (isMe(m) ? " me" : "") },
-      h("small", {}, `${isMe(m) ? "You" : m.from} · ${(m.at || "").slice(5)}`), m.text)));
+    shown.map((m, i) => {
+      const day = (m.at || "").slice(0, 10), prevDay = i ? (shown[i - 1].at || "").slice(0, 10) : "";
+      return [day !== prevDay && h("div", { class: "day" }, dayLabel(m.at)),
+        h("div", { class: "msg" + (isMe(m) ? " me" : "") }, c.is_group && !isMe(m) && h("small", {}, m.from), m.text)];
+    }));
 }
 function moreMenu(c) {
   const d = h("details", { class: "more", ontoggle: e => { if (e.target.open) moreOpen = c.id; else if (moreOpen === c.id) moreOpen = null; } },
-    h("summary", { class: "btn ghost", "aria-label": "More actions" }, icon("more"), h("span", { class: "t" }, "More")),
+    h("summary", { class: "more-btn", "aria-label": "More: later, star, mute" }, icon("more")),
     h("div", { class: "menu", role: "menu" },
       h("button", { class: "x", type: "button", "aria-label": "Close", onclick: () => { d.open = false; } }, icon("x")),
       h("h3", {}, "Later"),
@@ -464,7 +592,7 @@ function card(c, isNew) {
   let meta;
   if (c.kind === "promise") meta = [`You said this ${c.said_at ? "on " + fmtDay(new Date(c.said_at + "T12:00").getTime()) : "earlier"}`];
   else if (c.kind === "drift") meta = [`Quiet for ${c.weeks_quiet} weeks`];
-  else meta = [c.is_group ? "Group" : "1:1", " · ", h("span", { class: old ? "old" : "" }, `waiting ${age(c.hours_waiting || 0)}`)];
+  else meta = [c.is_group ? "Group" : "1:1", h("span", { "aria-hidden": "true" }, "·"), icon("clock"), h("span", { class: old ? "old" : "strong" }, `waiting ${age(c.hours_waiting || 0)}`)];
   if (c.lane && c.lane !== "personal") meta.push(` · ${c.lane.toUpperCase()}`);
 
   const label = c.kind === "promise" ? "Follow-up" : c.kind === "drift" ? "Check-in" : "Reply";
@@ -479,9 +607,9 @@ function card(c, isNew) {
     paint();
     if (focusId === c.id) { focusId = null; queueMicrotask(() => ta.focus()); }
     body = [ta, h("p", { class: "hint" }, "Each line goes out as its own text. ⌘ Enter sends."), h("p", { class: "err", id: "er-" + c.id, role: "alert" }), preview,
-      h("div", { class: "actions" },
-        h("button", { class: "btn primary", type: "button", onclick: () => send(c) }, icon("send"), "Send"),
-        h("button", { class: "btn ghost", type: "button", onclick: () => { editing.delete(c.id); render(); } }, "Cancel"))];
+      h("div", { class: "actions acts" },
+        h("button", { class: "btn primary", type: "button", onclick: () => send(c) }, icon("send"), "Send", kbd("⌘↵")),
+        h("button", { class: "btn ghost", type: "button", onclick: () => { editing.delete(c.id); render(); } }, "Cancel", kbd("esc")))];
   } else if (LIVE.has(c.status)) {
     const bad = c.status === "failed" || c.status === "stale";
     body = [h("div", { class: "draft final" }, (c.send_texts || c.draft || []).map(t => h("p", {}, t))),
@@ -489,26 +617,29 @@ function card(c, isNew) {
         c.status === "failed" ? `Didn't send to ${first(c.name)}. ${friendlyError(c.error)} Your text is saved: try again or edit it.`
         : c.status === "stale" ? "Not sent: it waited over a day for your Mac. Send again if it still fits."
         : c.status === "sending" ? "Sending through Messages" : isRelay ? "Sending now" : "Waiting for your Mac. Open Tendril on your Mac to send."),
-      bad && h("div", { class: "actions" },
+      bad && h("div", { class: "actions acts" },
         h("button", { class: "btn primary", type: "button", onclick: () => retry(c) }, "Send again"),
         h("button", { class: "btn", type: "button", onclick: () => startEdit(c) }, "Edit"),
         h("button", { class: "btn ghost", type: "button", onclick: () => skip(c) }, "Skip"))];
   } else {
     const draft = c.draft || [];
     body = [
-      draft.length ? h("div", { class: "draft" }, draft.map(t => h("p", {}, t))) : h("p", { class: "hint" }, "No draft for this one. Write a reply or skip it."),
-      draft.length > 0 && h("p", { class: "draft-meta" }, `${label} draft`, c.score != null && [" · sounds like you ", h("b", {}, String(c.score))]),
-      h("div", { class: "actions" },
-        draft.length > 0 && h("button", { class: "btn primary", type: "button", onclick: () => send(c) }, icon("send"), "Send"),
-        h("button", { class: "btn" + (draft.length ? "" : " primary"), type: "button", onclick: () => startEdit(c) }, icon("edit"), draft.length ? "Edit" : "Write a reply"),
-        c.kind === "promise" && h("button", { class: "btn", type: "button", onclick: () => done(c) }, icon("check"), "Done"),
-        h("button", { class: "btn ghost", type: "button", onclick: () => skip(c) }, c.kind === "promise" ? "Not a promise" : "Skip"),
-        h("span", { class: "grow" }),
-        moreMenu(c))];
+      h("div", { class: "draft-box" },
+        draft.length ? [h("div", { class: "draft-head" }, h("span", { class: "chip" }, label === "Reply" ? "Draft" : `${label} draft`),
+            c.score != null && [h("span", {}, "Sounds like you"), meter(c.score)]),
+          h("div", { class: "draft" }, draft.map(t => h("p", {}, t)))]
+        : h("p", { class: "hint" }, "No draft for this one. Write a reply or skip it.")),
+      h("div", { class: "actions acts" },
+        draft.length > 0 && h("button", { class: "btn primary", type: "button", onclick: () => send(c) }, icon("send"), "Send", kbd("↵")),
+        h("button", { class: "btn" + (draft.length ? "" : " primary"), type: "button", onclick: () => startEdit(c) }, draft.length ? "Edit" : "Write a reply", kbd("E")),
+        c.kind === "promise" && h("button", { class: "btn", type: "button", onclick: () => done(c) }, "Done"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => skip(c) }, c.kind === "promise" ? "Not a promise" : "Skip", kbd("S")),
+        h("button", { class: "btn ghost wide-only", type: "button", onclick: () => later(c, nextMorning(), "tomorrow at 8:00") }, "Later", kbd("L")))];
   }
   return h("article", { class: "card" + (isNew ? " enter" : ""), "aria-label": c.name },
-    h("div", { class: "head" }, h("span", { class: "avatar big", "aria-hidden": "true" }, initials(c.name)),
-      h("div", { class: "who" }, h("h2", {}, c.name, isStarred(c) && icon("star")), h("p", { class: "meta" }, meta))),
+    h("div", { class: "head" }, h("span", { class: `avatar big ${tintFor(c.name)}`, "aria-hidden": "true" }, initials(c.name)),
+      h("div", { class: "who" }, h("h2", {}, c.name, isStarred(c) && icon("star")), h("p", { class: "meta" }, meta)),
+      !ed && !LIVE.has(c.status) && moreMenu(c)),
     c.note && h("p", { class: "note" }, c.note),
     c.kind === "promise" && c.said && h("div", { class: "thread" }, h("div", { class: "msg me" }, h("small", {}, "You said"), c.said)),
     c.context && c.context.length > 0 && thread(c),
@@ -536,7 +667,7 @@ function rowFor(c, current) {
   const last = c.kind === "promise" ? c.said : (c.context || []).filter(m => !isMe(m)).slice(-1)[0]?.text || c.note || "";
   const ageText = c.kind === "reply" ? age(c.hours_waiting || 0) : c.kind === "drift" ? `${c.weeks_quiet} wk` : (c.said_at || "").slice(5);
   return h("button", { class: "row", type: "button", "aria-current": String(current), onclick: () => { select(c); render(); } },
-    h("span", { class: "avatar", "aria-hidden": "true" }, initials(c.name)),
+    h("span", { class: `avatar ${tintFor(c.name)}`, "aria-hidden": "true" }, initials(c.name)),
     h("span", { style: "min-width:0" }, h("span", { class: "nm" }, c.name), h("span", { class: "snip" }, last)),
     h("span", { class: "age" + ((c.hours_waiting || 0) >= 168 ? " old" : "") }, ageText));
 }
@@ -575,16 +706,19 @@ function deckView(kind) {
   const idx = list.findIndex(c => c.id === cur.id);
   const isNew = lastShown !== cur.id; lastShown = cur.id;
   const listEl = h("div", { class: "list" },
-    h("div", { class: "list-head" }, h("span", {}, `${list.length} ${kind === "reply" ? "waiting" : kind === "promise" ? "open" : "quiet"}`), "Closest people first"),
+    h("div", { class: "list-head" }, h("span", {}, `${list.length} ${kind === "reply" ? "waiting" : kind === "promise" ? "open" : "quiet"}`), "Newest first"),
     list.map(c => rowFor(c, c.id === cur.id)));
-  const nav = h("div", { class: "nav" },
-    h("span", { class: "count" }, idx >= 0 ? [h("b", {}, `${idx + 1} of ${list.length}`), list.length - idx - 1 ? ` · ${list.length - idx - 1} after this` : " · last one"] : "From your outbox"),
-    !wide && h("button", { class: "icon-btn", type: "button", "aria-label": listOpen ? "Back to the card" : "Show everyone waiting", "aria-pressed": String(listOpen),
-      onclick: () => { listOpen = !listOpen; render(); } }, icon(listOpen ? "x" : "list")),
-    h("button", { class: "icon-btn", type: "button", "aria-label": "Previous", disabled: idx <= 0, onclick: () => { select(list[idx - 1]); render(); } }, icon("left")),
-    h("button", { class: "icon-btn", type: "button", "aria-label": "Next", disabled: idx < 0 || idx >= list.length - 1, onclick: () => { select(list[idx + 1]); render(); } }, icon("right")));
+  const noun = kind === "reply" ? "waiting" : kind === "promise" ? "open" : "quiet";
   const bar = h("div", { class: "progress-line", "aria-hidden": "true" }, h("i", { style: `width:${idx >= 0 ? ((idx + 1) / list.length) * 100 : 0}%` }));
-  const focus = h("div", { class: "focus" }, nav, bar, (!wide && listOpen) ? listEl : card(cur, isNew));
+  const nav = h("div", { class: "nav" },
+    h("div", { class: "count" }, h("span", {}, idx >= 0 ? [h("b", {}, `${idx + 1} of ${list.length}`), ` ${noun}`] : "From your outbox"), bar),
+    h("div", { class: "seg" },
+      !wide && h("button", { type: "button", "aria-label": listOpen ? "Back to the card" : "Show everyone waiting", "aria-pressed": String(listOpen),
+        onclick: () => { listOpen = !listOpen; render(); } }, icon(listOpen ? "x" : "list")),
+      !wide && h("span", { class: "sep", "aria-hidden": "true" }),
+      h("button", { type: "button", "aria-label": "Previous", disabled: idx <= 0, onclick: () => { select(list[idx - 1]); render(); } }, icon("left")),
+      h("button", { type: "button", "aria-label": "Next", disabled: idx < 0 || idx >= list.length - 1, onclick: () => { select(list[idx + 1]); render(); } }, icon("right"))));
+  const focus = h("div", { class: "focus" }, nav, (!wide && listOpen) ? listEl : card(cur, isNew));
   parts.push(wide ? h("div", { class: "deck split" }, listEl, focus) : h("div", { class: "deck" }, focus));
   return parts;
 }
@@ -679,12 +813,11 @@ function render() {
   const n = waitingCount();
   const sl = $("scan-label"), sb = $("scan-btn");
   const busy = scanning || scanDoc?.state === "running" || (scanDoc?.state === "requested" && Date.now() - (scanDoc.requested_at || 0) < 10 * 60000);
-  sl.textContent = busy ? (scanDoc?.progress || "Scanning…") : "Scan now"; sb.disabled = busy; sb.setAttribute("aria-busy", String(busy));
+  sl.textContent = busy ? "Scanning" : "Scan now"; sb.disabled = busy; sb.setAttribute("aria-busy", String(busy)); sb.classList.toggle("busy", busy);
   $("n-wait").textContent = n || ""; $("n-prom").textContent = deckFor("promise").length || ""; $("n-drift").textContent = deckFor("drift").length || "";
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
-  $("tally").replaceChildren(n ? h("b", {}, `${n} left`) : "All caught up");
   $("relay-dot").className = "dot" + (isRelay ? " live" : "");
-  $("relay").textContent = isRelay ? "Sending on" : "Open Mac app to send";
+  $("relay").textContent = busy && scanDoc?.progress ? scanDoc.progress : isRelay ? "Mac on" : "Mac off";
   $("relay-pill").title = isRelay ? "This Mac sends your texts." : relayDoc?.started_at
     ? `Sending paused. The Mac app was last open ${fmtDay(relayDoc.started_at)}. Open Tendril on your Mac to send.`
     : "Sending paused. Install and open Tendril on your Mac to send.";
