@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 (2026-11-28)
+
+- New: **New message**. Tap the pencil (top right; ⌘N on the Mac) or Message on anyone in People. Pick who, say what you want in a line, and Claude drafts it in your voice from your chats with them, your memory and the web. It lands first in Waiting tagged New message, with Shorter, Warmer and "Tell Claude what to change", and the same Send with 5 seconds to undo. Email works too: pick someone who emailed you or type an address.
+- On your phone, New message asks your Mac to draft (Claude Code, full chat history). If the Mac app isn't open, the phone drafts with plain Claude after about 25 seconds.
+- New: dictation in New message, on the Mac. Tap the mic, talk, tap again; whisper.cpp turns it into text on your Mac. Needs `brew install ffmpeg whisper-cpp` and a model (see README). `install.py check` now reports it.
+- All small buttons and the check-in picker are now 44 points tall.
+
+Update steps: publish the app with the new capabilities (UPDATE.md step 5; Gmail adds `send_message`). Optional: `python3 ~/.tendril/repo/tendril/dictate.py check` to see whether dictation is ready.
+
 ## 1.4.2 (2026-11-27)
 
 - Fixed: Ask Claude on the Mac couldn't find Claude Code when it was installed in `~/.local/bin` (the usual place), so it fell back to Claude without web search or memory and didn't say so. Tendril now checks the usual install folders, and if Claude Code still can't run, the card says why.

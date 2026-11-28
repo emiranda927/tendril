@@ -70,7 +70,7 @@ Tell them: "Now I'll learn how you text, from your sent messages. Nothing leaves
 
 1. Copy `~/.tendril/repo/app/page.html` into your scratchpad (the Artifact tool publishes files from the working directory or the scratchpad).
 2. Publish it with the Artifact tool (a new artifact, so no `url`): `icon` "leaf", and
-   `capabilities` = `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}, "desktop": {}, "sample": {}, "mcp": {"servers": [{"server": "Gmail", "tools": ["search_threads", "get_thread", "reply"]}]}}`.
+   `capabilities` = `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}, "desktop": {}, "sample": {}, "mcp": {"servers": [{"server": "Gmail", "tools": ["search_threads", "get_thread", "reply", "send_message"]}]}}`.
 3. Save the link: `python3 ~/.tendril/repo/install.py set artifact_url "<the link>"`.
 4. Seed it with ArtifactData `set` (each takes the artifact `url`, a `collection` and a `doc_id`):
    - collection `settings`, doc_id `main`: `{"starred": [], "muted": []}`
@@ -97,6 +97,7 @@ Tell them, as numbered steps:
 5. **Star** the people they want to stay close to under **People**.
 6. **Scan now** (top of the app) looks for new texts any time. The first time, it asks to let Tendril use Claude for drafting; click Allow.
 7. **Email (optional).** If they use Gmail: connect Gmail in Claude (Settings, Connectors). Then in the Tendril Mac app open **Settings** and click **Learn my email voice**, and allow Gmail when asked. It reads up to 120 emails they sent and takes about 3 minutes. After that, Scan now also drafts replies to emails waiting on them, marked with a red envelope; texts keep the green bubble.
+8. **Dictation (optional).** Run `python3 ~/.tendril/repo/tendril/dictate.py check`. If `ok` is false, tell them what's missing: `brew install ffmpeg whisper-cpp`, and a model in `~/.cache/whisper-models/` (base.en is 150 MB and quick; large-v3-turbo is 1.6 GB and best). Never download a model without their yes. The first time they tap the mic in New message, macOS asks to let Claude use the microphone.
 
 Then tell them how updates work: when a new version is ready, Tendril shows "Tendril x.y is ready". They open Claude Code and say "update Tendril".
 

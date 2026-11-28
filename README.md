@@ -7,6 +7,7 @@ Keep your people close. Tendril finds the texts you haven't answered, drafts eac
 - **Check-ins:** a nudge and a drafted hello when you go quiet with someone you starred.
 - **Email too (optional):** connect Gmail in Claude and Tendril drafts replies to emails waiting on you, in your email voice, learned separately from how you text. A green bubble marks a text, a red envelope an email.
 - **Learns from you:** every edit you make teaches it your voice. Settings has buttons to learn your texting and email voice again from scratch.
+- **New message:** the pencil button (⌘N on the Mac) or Message in People. Pick who, say what in a line or by voice, and Claude drafts it in your voice from your chats with them. It lands first in Waiting with the same Send and undo.
 - **Ask Claude:** on any card (⋯ menu, or the button when there's no draft). Tell it what you know ("we're leaving from Greensboro") and it works out the reply. On your Mac it runs Claude Code, so it can search the web and knows what your Claude memory knows, and it reads up to 200 messages of the chat. It can only read; nothing sends without your tap.
 - **Nothing sends without your tap,** and every send has 5 seconds to undo.
 
@@ -15,6 +16,7 @@ Keep your people close. Tendril finds the texts you haven't answered, drafts eac
 - A Mac with Messages signed in to your Apple ID.
 - The [Claude desktop app](https://claude.ai/download) with a paid plan, which includes Claude Code.
 - About 20 minutes once.
+- Optional, for dictation: `brew install ffmpeg whisper-cpp` and a whisper.cpp model such as `ggml-large-v3-turbo.bin` in `~/.cache/whisper-models/`. Speech is turned into text on your Mac; nothing is uploaded.
 
 ## Install
 
