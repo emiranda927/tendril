@@ -45,6 +45,10 @@ Audiences (`score.py --to` takes these): `partner`, `family`, `friends`, `group`
 
 Email is a separate voice. Read `~/.tendril/data/email/voice.md` before drafting an email, score with `python3 ~/.tendril/repo/tendril/voice/score.py --channel email "<whole body>"`, and retrain with `learn.py retrain --channel email`. The Tendril app scans Gmail, drafts email cards and replies through the person's Gmail connector, only on their Reply tap. Never call the Gmail `reply` or `send_message` tool from a chat or a scheduled run to answer for them.
 
+## Relationship memory
+
+For a starred person, `python3 ~/.tendril/repo/tendril/memory.py brief <chat_guid> --topic "<what the message is about>"` gives the few sourced pieces Tendril knows about them (ids in brackets). Use only those, or the thread, for anything personal. Never invent a memory. Sensitive items stay out unless the message is about them. The files live in `~/.tendril/data/people/` and never leave the Mac.
+
 ## New messages
 
 The Tendril app starts new texts and emails itself (New message, ⌘N). Cards it makes have `is_new: true`: never close them in a drafting run, and never send them from a chat.

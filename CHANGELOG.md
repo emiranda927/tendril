@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 (2026-11-30)
+
+- New: **relationship memory** for starred people. Tendril reads your whole history with each of them on your Mac (one-on-one, plus their messages in groups you share) and keeps a file where every item points to a real message: their open chapters, their life, what you share, what they love and have thanked you for, and how you two text.
+- Drafts for starred people use it, and every draft answers what the person offered first (good news: celebrate and ask; hard news: acknowledge and offer something). A **Why this reply** line under the draft shows the move and the pieces used; tap a piece to mark it Wrong or Out of date.
+- **People → What Tendril knows**: everything in the file, a few numbers (who starts, your reply time, bids answered, drafts sent unchanged), and Wrong, It’s over, and Allow or Keep out for sensitive items. Health, grief, money and conflict stay out of drafts unless the message is about them.
+- Open chapters with a follow-up day (an interview, a surgery, a trip) become check-in cards the day after.
+- The file updates after each scan and every 6 hours; only new messages are read. Unstarring someone deletes their file.
+
+Update steps: publish the app (UPDATE.md step 5). The first time the Mac app opens, it reads the history of each starred person in the background; a long history (tens of thousands of messages) takes an hour or two and uses your Claude Code plan.
+
 ## 1.5.0 (2026-11-28)
 
 - New: **New message**. Tap the pencil (top right; ⌘N on the Mac) or Message on anyone in People. Pick who, say what you want in a line, and Claude drafts it in your voice from your chats with them, your memory and the web. It lands first in Waiting tagged New message, with Shorter, Warmer and "Tell Claude what to change", and the same Send with 5 seconds to undo. Email works too: pick someone who emailed you or type an address.
