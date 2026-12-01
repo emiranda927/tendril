@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.4 (2026-11-30)
+
+- Fixed: in What Tendril knows, Allow, Keep out, It’s over and Wrong closed the sheet. It now stays open where you were and updates the item in place.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.6.3 (2026-11-30)
 
 - Fixed: the check-in time picker on a starred person closed before you could choose. Tendril refreshed the People list while the menu was open; it now waits until you've picked.

@@ -1639,13 +1639,24 @@ function knowsView(guid) {
   const close = () => { sheet.hidden = true; };
   const st = m?.stats || {}, prog = m?.progress || {};
   const sent = [...cards.values()].filter(c => c.chat_guid === guid && c.status === "sent" && Date.now() - (c.sent_at || 0) < 30 * DAY);
+  const act = (x, how) => {   // save the mark, show it here at once, keep the sheet open where it was
+    markMemory(guid, x.id, how);
+    if (m) {
+      if (how === "wrong") for (const k of ["facts", "threads", "shared"]) m[k] = (m[k] || []).filter(y => y.id !== x.id);
+      else if (how === "stale") x.status = "resolved";
+      else x.mark = how;
+    }
+    const top = sheet.querySelector(".panel")?.scrollTop || 0;
+    knowsView(guid);
+    const pnl = sheet.querySelector(".panel"); if (pnl) pnl.scrollTop = top;
+  };
   const item = (x, kind) => h("div", { class: "k-item" + (x.mark === "hide" || (x.sensitive && x.mark !== "show") ? " muted" : "") },
     h("span", { class: "k-text" }, x.text || x.title, h("small", {}, [x.status === "open" && x.next_touch ? `follow up ${ymd(x.next_touch)}` : x.status && x.status !== "open" ? x.status : "",
       x.last_seen ? `seen ${ymd(x.last_seen)}` : "", x.sensitive ? (x.mark === "show" ? "sensitive, used in drafts" : "sensitive, kept out of drafts") : ""].filter(Boolean).join(" · "))),
     h("span", { class: "k-acts" },
-      x.sensitive && h("button", { type: "button", class: "btn small ghost", onclick: () => { markMemory(guid, x.id, x.mark === "show" ? "hide" : "show"); close(); } }, x.mark === "show" ? "Keep out" : "Allow"),
-      kind === "t" && x.status === "open" && h("button", { type: "button", class: "btn small ghost", onclick: () => { markMemory(guid, x.id, "stale"); close(); } }, "It’s over"),
-      h("button", { type: "button", class: "btn small ghost", onclick: () => { markMemory(guid, x.id, "wrong"); close(); } }, "Wrong")));
+      x.sensitive && h("button", { type: "button", class: "btn small ghost", onclick: () => act(x, x.mark === "show" ? "hide" : "show") }, x.mark === "show" ? "Keep out" : "Allow"),
+      kind === "t" && x.status === "open" && h("button", { type: "button", class: "btn small ghost", onclick: () => act(x, "stale") }, "It’s over"),
+      h("button", { type: "button", class: "btn small ghost", onclick: () => act(x, "wrong") }, "Wrong")));
   const pct = v => v == null ? "Not yet" : `${Math.round(v * 100)}%`;
   const building = prog.state === "reading";
   sheet.replaceChildren(h("div", { class: "panel knows", role: "dialog", "aria-label": `What Tendril knows about ${name}` },
