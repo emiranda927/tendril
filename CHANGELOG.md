@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.2 (2026-11-30)
+
+- New: group news. When family, a starred person, or anyone in a small group (6 or fewer) shares news in a group (sick, surgery, a loss, engaged, a new job, a birthday), Tendril drafts a short personal reply to them even though the message wasn't aimed at you. Claude skips it if it isn't real news. Your partner's messages and large groups never count.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.6.1 (2026-11-30)
 
 - Fixed: group chats showed up as waiting on you when they weren't. A group now waits on you only when someone says your name, or someone other than your partner asked a question that nobody has answered yet. Before, any question in the last three messages counted, including your partner's questions to the group, her chats with friends, questions someone else already answered, and pasted lists that happened to include your name.

@@ -73,6 +73,21 @@ def name_list(text):
     return len(lines) >= 2 and all(len(l.split()) <= 2 for l in lines)
 
 
+NEWS = re.compile(r"\b(sick|ill|hospital|surgery|fever|migraine|vomit\w*|covid|flu|hurt|injur\w*|broke (?:my|her|his)|accident|"
+                  r"passed away|died|funeral|lost (?:my|our|her|his)|diagnos\w*|cancer|chemo|stressed|rough (?:day|week)|bad news|heartbroken|"
+                  r"pregnant|engaged|got married|baby|born|got the job|new job|promot\w*|graduat\w*|accepted|birthday|anniversary|"
+                  r"bought a house|closed on|good news|so happy|so proud)\b", re.I)
+
+
+def group_news(theirs, close):
+    """News someone close shared in a group, worth a personal reply even when it isn't aimed at me.
+    theirs: [(sender, text)] since my last message; close(sender) says who counts. Returns the message or None."""
+    for sender, t in reversed(theirs[-4:]):
+        if close(sender) and len(t.split()) >= 3 and NEWS.search(t):
+            return sender, t
+    return None
+
+
 def group_waits_on_me(theirs, me, partner):
     """theirs: [(sender, text)] since my last message, oldest first. True when the group is waiting on me:
     someone says my name, or someone other than my partner asked a question nobody has answered yet."""
@@ -183,12 +198,20 @@ def build(days, settings):
         newest = theirs[-1][4]
         if not MEDIA_ONLY.fullmatch(newest) and no_reply_needed(newest):  # a photo on its own still deserves a reply
             continue
-        if group and not group_waits_on_me([(who(people, m[5]), m[4]) for m in theirs], cfg["name"],
-                                           {C.plain_name(x) for x in cfg["partner"]}):
-            continue  # chatter, my partner's thread, or a question someone else already answered
+        news = None
+        if group:
+            said = [(who(people, m[5]), m[4]) for m in theirs]
+            partner = {C.plain_name(x) for x in cfg["partner"]}
+            if not group_waits_on_me(said, cfg["name"], partner):
+                close_names = {C.plain_name(x) for x in cfg["family"]} | {C.plain_name(s.get("name", "")) for s in starred}
+                close = lambda w: C.plain_name(w) not in partner and (C.plain_name(w) in close_names or len(hs) <= 6)
+                news = group_news(said, close)
+                if not news:
+                    continue  # chatter, my partner's thread, or a question someone else already answered
         waiting.append({
             "id": f"r-{cid}-{theirs[-1][0]}", "chat_guid": guid, "name": name, "is_group": group,
             "participants": names, "lane": lane, "waiting_since": stamp(theirs[0][1]),
+            **({"news": {"from": news[0], "text": news[1][:300]}} if news else {}),
             "hours_waiting": round((time.time() - theirs[0][1]) / 3600),
             "messages": [{"from": "You" if m[2] else who(people, m[5]), "me": bool(m[2]), "at": stamp(m[1]), "text": m[4][:500],
                           **({"photos": m[6]} if m[6] and not m[2] else {})}
@@ -258,6 +281,12 @@ def selftest():
     assert not G(("+15555550100", "Jamie\nPat\nRiley\nMorgan"))                     # a roster, not a question
     assert G(("Pat (Patty) Lee", "Jamie look at this !!!"))                           # partner says my name
     assert G(("Ann", "Will you be here for Christmas?"), ("Ann", "If so come by"))   # same person, still unanswered
+    close = lambda w: w in ("Rosa", "Ann")
+    assert group_news([("Rosa", "How far is it?"), ("Pat (Patty) Lee", "Worth looking"), ("Rosa", "Talk later, I'm really sick right now")], close)
+    assert group_news([("Ann", "Kid just got the job at the hospital!")], close)
+    assert not group_news([("Stranger", "I'm really sick")], close)          # not someone close
+    assert not group_news([("Rosa", "sick!")], close)                        # too short to be news
+    assert not group_news([("Rosa", "What time is dinner?")], close)
     return "scan ok"
 
 
