@@ -67,6 +67,27 @@ def no_reply_needed(text):
             or (len(words) <= 5 and re.match(r"(thanks?|thank you|ty|thx)\b", t, re.I) is not None))
 
 
+def name_list(text):
+    """A pasted list of names (teams, a roster) names you but asks you nothing."""
+    lines = [l for l in text.splitlines() if l.strip()]
+    return len(lines) >= 2 and all(len(l.split()) <= 2 for l in lines)
+
+
+def group_waits_on_me(theirs, me, partner):
+    """theirs: [(sender, text)] since my last message, oldest first. True when the group is waiting on me:
+    someone says my name, or someone other than my partner asked a question nobody has answered yet."""
+    recent = theirs[-3:]
+    if any(mentions(t, me) and not name_list(t) for _, t in recent):
+        return True
+    asked = [k for k in range(len(theirs) - len(recent), len(theirs)) if asks(theirs[k][1])]
+    if not asked:
+        return False
+    sender = theirs[asked[-1]][0]
+    if C.plain_name(sender) in partner:
+        return False   # my partner asking the group, or chatting with a friend
+    return all(w == sender for w, _ in theirs[asked[-1] + 1:])   # nobody else answered it yet
+
+
 def mentions(text, name):
     if not name:
         return False
@@ -162,8 +183,9 @@ def build(days, settings):
         newest = theirs[-1][4]
         if not MEDIA_ONLY.fullmatch(newest) and no_reply_needed(newest):  # a photo on its own still deserves a reply
             continue
-        if group and not any(asks(m[4]) or mentions(m[4], cfg["name"]) for m in theirs[-3:]):
-            continue  # group chatter that doesn't ask me anything
+        if group and not group_waits_on_me([(who(people, m[5]), m[4]) for m in theirs], cfg["name"],
+                                           {C.plain_name(x) for x in cfg["partner"]}):
+            continue  # chatter, my partner's thread, or a question someone else already answered
         waiting.append({
             "id": f"r-{cid}-{theirs[-1][0]}", "chat_guid": guid, "name": name, "is_group": group,
             "participants": names, "lane": lane, "waiting_since": stamp(theirs[0][1]),
@@ -227,6 +249,15 @@ def selftest():
     assert found and found[0]["how"] == "said yes to a request" and found[0]["asked"].startswith("Can you") and len(found[0]["after"]) == 1
     assert not promise_candidates([m(False, "How was it?", 1), m(True, "Yes", 2)], "g", "Sam", False)   # a yes to a question isn't a promise
     assert not promise_candidates([m(True, "Should I call tomorrow?", 1)], "g", "Sam", False)
+    P = {"pat lee"}   # made-up names; the cases mirror real group threads
+    G = lambda *t: group_waits_on_me(list(t), "Jamie", P)
+    assert G(("Rosa", "How far is it?"))                                              # someone asks, nobody answered
+    assert not G(("Pat (Patty) Lee", "You coming Max ?"), ("Max", "no"))               # partner asked someone else
+    assert not G(("Dana", "Do I owe you for dinner?"), ("Pat (Patty) Lee", "Our treat"))   # partner answered
+    assert not G(("Pat (Patty) Lee", "Everyone matched ?"), ("Kim", "Lee and Max"))
+    assert not G(("+15555550100", "Jamie\nPat\nRiley\nMorgan"))                     # a roster, not a question
+    assert G(("Pat (Patty) Lee", "Jamie look at this !!!"))                           # partner says my name
+    assert G(("Ann", "Will you be here for Christmas?"), ("Ann", "If so come by"))   # same person, still unanswered
     return "scan ok"
 
 

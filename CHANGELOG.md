@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1 (2026-11-30)
+
+- Fixed: group chats showed up as waiting on you when they weren't. A group now waits on you only when someone says your name, or someone other than your partner asked a question that nobody has answered yet. Before, any question in the last three messages counted, including your partner's questions to the group, her chats with friends, questions someone else already answered, and pasted lists that happened to include your name.
+
 ## 1.6.0 (2026-11-30)
 
 - New: **relationship memory** for starred people. Tendril reads your whole history with each of them on your Mac (one-on-one, plus their messages in groups you share) and keeps a file where every item points to a real message: their open chapters, their life, what you share, what they love and have thanked you for, and how you two text.
