@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.3 (2026-11-30)
+
+- Fixed: the check-in time picker on a starred person closed before you could choose. Tendril refreshed the People list while the menu was open; it now waits until you've picked.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.6.2 (2026-11-30)
 
 - New: group news. When family, a starred person, or anyone in a small group (6 or fewer) shares news in a group (sick, surgery, a loss, engaged, a new job, a birthday), Tendril drafts a short personal reply to them even though the message wasn't aimed at you. Claude skips it if it isn't real news. Your partner's messages and large groups never count.

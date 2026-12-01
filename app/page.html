@@ -983,7 +983,7 @@ function peopleView() {
     h("span", { style: "min-width:0;flex:1 1 150px" }, h("b", {}, s.name || "Starred"),
       byGuid.get(s.guid) && h("span", { class: "snipline" }, `Last texted ${ago(byGuid.get(s.guid).last)}`)),
     h("label", { class: "sr" , for: "wk-" + i }, `Check in with ${s.name} after`),
-    h("select", { id: "wk-" + i, onchange: e => { s.weeks = +e.target.value; saveSettings(); } },
+    h("select", { id: "wk-" + i, onchange: e => { s.weeks = +e.target.value; e.target.blur(); saveSettings().then(render); } },
       [2, 3, 4, 6, 8, 12].map(w => { const o = h("option", { value: w }, `After ${w} weeks`); o.selected = w === s.weeks; return o; })),
     h("button", { class: "btn small", type: "button", onclick: () => openCompose({ kind: "text", guid: s.guid, name: s.name }) }, "Message"),
     h("button", { class: "btn small", type: "button", onclick: () => knowsView(s.guid) }, memory.get(s.guid)?.progress?.state === "reading" ? "Reading…" : "What Tendril knows"),
@@ -1037,7 +1037,8 @@ function render() {
     ? `Sending paused. The Mac app was last open ${fmtDay(relayDoc.started_at)}. Open Tendril on your Mac to send.`
     : "Sending paused. Install and open Tendril on your Mac to send.";
 
-  if (tab === "ppl" && document.activeElement?.id === "people-q") return;   // don't rebuild the search box while he types
+  const ae = document.activeElement;   // don't rebuild the search box while he types, or a picker while its menu is open
+  if (tab === "ppl" && (ae?.id === "people-q" || (ae?.tagName === "SELECT" && $("view").contains(ae)))) return;
   const view = tab === "prom" ? [...deckView("promise"), ...handledView()] : tab === "ppl" ? peopleView() : tab === "set" ? settingsView() : deckView(kindOf(tab));
   $("view").replaceChildren(...view.flat().filter(Boolean));
   const last = [...cards.values()].reduce((m, c) => Math.max(m, c.created_at || 0), 0);
