@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0 (2026-12-02)
+
+- New: drafts can share your own life. When someone asks how you’re doing, or tells you a lot, the draft gives back one real thing from your life before it asks a question. Before, drafts only reacted and asked.
+- Tendril reads your own sent texts from the last 2 weeks (then every 6 hours) and your personal calendar for the next 2 weeks, and keeps short items about your life with who already heard each one. Light things can go to anyone. Work goes only to close people, as a headline. Anything else goes only to the chats where you said it. Health, money, recovery, legal matters and patient details are never kept.
+- **Your turn**: when someone asks about something Tendril doesn’t know, the card asks you one short question, which you can type or dictate. Your answer goes into the reply and is kept for next time.
+- **Settings → About you → Review**: everything drafts can share about you, grouped into Lately, Coming up, What you’re into and Stories. For each item, choose who may hear it (Anyone, Close people, Only who you told, Never), or mark it Wrong.
+
+Update steps: publish the app with the new capabilities, which add Google Calendar `list_events` (UPDATE.md step 5). In the Mac app, click Allow for Google Calendar once.
+
 ## 1.6.4 (2026-11-30)
 
 - Fixed: in What Tendril knows, Allow, Keep out, It’s over and Wrong closed the sheet. It now stays open where you were and updates the item in place.

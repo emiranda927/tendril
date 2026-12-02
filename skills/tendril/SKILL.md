@@ -49,6 +49,10 @@ Email is a separate voice. Read `~/.tendril/data/email/voice.md` before drafting
 
 For a starred person, `python3 ~/.tendril/repo/tendril/memory.py brief <chat_guid> --topic "<what the message is about>"` gives the few sourced pieces Tendril knows about them (ids in brackets). Use only those, or the thread, for anything personal. Never invent a memory. Sensitive items stay out unless the message is about them. The files live in `~/.tendril/data/people/` and never leave the Mac.
 
+## About you
+
+Drafts can share true things from the user's own life, so a reply gives something back instead of only asking. `python3 ~/.tendril/repo/tendril/me.py brief <chat_guid> [--close] --topic "<what the message is about>"` lists what this chat may hear (`--close` for partner, family and starred people). It comes from the user's own sent texts, their personal calendar and their answers to Your turn prompts, in `~/.tendril/data/me.json`. Use only those items or the thread for anything about the user, and never announce news marked "they already know". When the reply should share something that isn't listed, put one short question for the user in the card's `your_turn`. Health, money, recovery, legal matters and patient details are never kept.
+
 ## New messages
 
 The Tendril app starts new texts and emails itself (New message, ⌘N). Cards it makes have `is_new: true`: never close them in a drafting run, and never send them from a chat.

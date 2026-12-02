@@ -70,7 +70,7 @@ Tell them: "Now I'll learn how you text, from your sent messages. Nothing leaves
 
 1. Copy `~/.tendril/repo/app/page.html` into your scratchpad (the Artifact tool publishes files from the working directory or the scratchpad).
 2. Publish it with the Artifact tool (a new artifact, so no `url`): `icon` "leaf", and
-   `capabilities` = `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}, "desktop": {}, "sample": {}, "mcp": {"servers": [{"server": "Gmail", "tools": ["search_threads", "get_thread", "reply", "send_message"]}]}}`.
+   `capabilities` = `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}, "desktop": {}, "sample": {}, "mcp": {"servers": [{"server": "Gmail", "tools": ["search_threads", "get_thread", "reply", "send_message"]}, {"server": "Google Calendar", "tools": ["list_events"]}]}}`.
 3. Save the link: `python3 ~/.tendril/repo/install.py set artifact_url "<the link>"`.
 4. Seed it with ArtifactData `set` (each takes the artifact `url`, a `collection` and a `doc_id`):
    - collection `settings`, doc_id `main`: `{"starred": [], "muted": []}`

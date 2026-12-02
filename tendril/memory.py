@@ -437,7 +437,7 @@ def selftest():
     assert len(p["facts"]) == 1 and len(p["facts"][0]["evidence"]) == 2
     assert turned_toward(p) == 1.0 and 0 <= lsm(["i got it"], ["you got it"]) <= 1
     assert len(list(slices([a, b]))) == 1
-    assert similar("Kieran moved to Cambridge around July 1, 2024", "Kieran moved to Cambridge/Boston, arriving July 1, 2024")
+    assert similar("Robin moved to Cambridge around July 1, 2024", "Robin moved to Cambridge/Boston, arriving July 1, 2024")
     assert not similar("Partner is Jordan", "Works at a design studio in Denver")
     assert status({"status": "open", "last_mention": "2020-01-01", "next_touch": ""}) == "quiet"
     print("memory ok")
