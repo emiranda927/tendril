@@ -569,7 +569,7 @@ function cleanEmail(text) {   // drop quoted replies, forwarded headers and imag
 const unwrap = t => String(t || "").replace(/([^\n])\n(?!\n|\s*(?:[-*•]|\d+[.)])\s)/g, "$1 ");   // re-flow hard-wrapped lines for display
 const gnorm = a => { let [u, d] = String(a || "").toLowerCase().trim().split("@"); if (!d) return u; u = u.split("+")[0]; if (d === "gmail.com" || d === "googlemail.com") { u = u.replace(/\./g, ""); d = "gmail.com"; } return u + "@" + d; };
 const isoAt = d => { const x = new Date(d); if (isNaN(x)) return ""; const p = n => String(n).padStart(2, "0"); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())} ${p(x.getHours())}:${p(x.getMinutes())}`; };
-const AUTOMATED = /(no-?reply|do-?not-?reply|notifications?|mailer|newsletter|digest|updates?|news|info|support|billing|receipts?|team|hello|marketing|alerts?)@|@(?:[\w-]+\.)*(?:mailchimp|sendgrid|hubspot|substack|intercom|zendesk)\./i;
+const AUTOMATED = /(no-?reply|do-?not-?reply|notifications?|mailer|newsletter|digest|updates?|news|info|support|billing|receipts?|team|hello|marketing|alerts?|service|orders?|shipment-tracking|help)@|@(?:[\w-]+\.)*(?:mailchimp|sendgrid|hubspot|substack|intercom|zendesk)\./i;
 const tintFor = name => "t" + [...(name || "?")].reduce((a, ch) => (a * 31 + ch.codePointAt(0)) >>> 0, 7) % 6;
 function dayLabel(at) {   // "2026-11-26 18:12" -> "Yesterday 6:12 PM", "Wednesday", "Nov 13"
   const d = new Date((at || "").replace(" ", "T")); if (isNaN(d)) return "";
@@ -796,7 +796,7 @@ function card(c, isNew) {
       h("p", { class: bad ? "err" : "hint" },
         c.status === "failed" ? `Didn't send to ${first(c.name)}. ${friendlyError(c.error)} Your text is saved: try again or edit it.`
         : c.status === "stale" ? "Not sent: it waited over a day for your Mac. Send again if it still fits."
-        : c.status === "sending" ? "Sending through Messages" : isRelay ? "Sending now" : "Waiting for your Mac. Open Tendril on your Mac to send."),
+        : c.status === "sending" ? (isEmail(c) ? "Sending through Gmail" : "Sending through Messages") : isRelay ? "Sending now" : "Waiting for your Mac. Open Tendril on your Mac to send."),
       bad && h("div", { class: "actions acts" },
         h("button", { class: "btn primary", type: "button", onclick: () => retry(c) }, isEmail(c) ? "Reply again" : "Send again"),
         h("button", { class: "btn", type: "button", onclick: () => startEdit(c) }, "Edit"),
@@ -1385,7 +1385,7 @@ async function myAddress() {
   if (addr) { settings = { ...settings, email_address: addr }; saveSettings(); }
   return addr || "";
 }
-const EMAIL_QUERY = "in:inbox category:primary newer_than:21d";
+const EMAIL_QUERY = "in:inbox newer_than:21d -category:promotions -category:social -category:updates -category:forums";   // category:primary matches nothing when inbox tabs are off
 async function scanEmail(home) {
   mcp = mcp || await claude.use("mcp");
   if (!mcp) return { added: 0, closed: 0 };
@@ -2271,7 +2271,12 @@ else {
   db.collection("cards").onSnapshot(snap => {
     if (!snap.metadata.fromCache) { clearTimeout(slow); if ($("notice").dataset.tone !== "warn") notice(""); }
     cards.clear();
-    for (const d of snap.docs) cards.set(d.id, { id: d.id, ...d.data() });
+    for (const d of snap.docs) {
+      const c = { id: d.id, ...d.data() };
+      if (isEmail(c) && c.status === "sending" && Date.now() - (c.decided_at || c.updated_at || 0) > 600000)
+        Object.assign(c, { status: "failed", error: "Gmail didn’t confirm. Check your Sent folder before sending again." });
+      cards.set(d.id, c);
+    }
     if (!editing.size) render();
     maybeNotify();
   }, () => { clearTimeout(slow); notice("Your cards stopped loading. Reload the page.", "warn"); });

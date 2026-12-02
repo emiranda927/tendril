@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1 (2026-12-02)
+
+- Fixed: email scans found nothing since 1.4.1. The Gmail search asked for the Primary tab only, and that search returns nothing when Gmail's inbox tabs are turned off. It now skips the Promotions, Social, Updates and Forums tabs instead, which works with tabs on or off.
+- More automated senders are skipped before Claude reads them: addresses that start with service@, orders@, help@ or shipment-tracking@.
+- Fixed: an email reply interrupted by closing the window showed "Sending" forever. After 10 minutes it now shows as not sent, with a note to check your Sent folder first.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.7.0 (2026-12-02)
 
 - New: drafts can share your own life. When someone asks how you’re doing, or tells you a lot, the draft gives back one real thing from your life before it asks a question. Before, drafts only reacted and asked.
