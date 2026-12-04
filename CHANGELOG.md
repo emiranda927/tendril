@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.2 (2026-12-04)
+
+- Fixed: email scans said "Drafting email" and then showed nothing. Most of those emails were skipped as "no reply needed" and hidden. Skipped emails now show under Handled, in "Emails Tendril didn’t draft", with the reason and a Draft it button.
+- Fixed: Tendril thought you had never emailed people whose address has a dot in it, so it skipped their emails. Gmail search returns addresses without dots, and the check didn't allow for that. Tendril now reads your sent mail from the last year once per scan and compares addresses without dots.
+- Fixed: a thread where you sent the last email could still be drafted. Tendril now checks the whole thread first and skips it without asking Claude.
+- When someone sends a second email in a thread, the newer email replaces the card. Before, the old card was marked as answered.
+- The scan result now counts skipped emails and emails Gmail didn't open. A draft Claude didn't finish says so on the card.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.7.1 (2026-12-02)
 
 - Fixed: email scans found nothing since 1.4.1. The Gmail search asked for the Primary tab only, and that search returns nothing when Gmail's inbox tabs are turned off. It now skips the Promotions, Social, Updates and Forums tabs instead, which works with tabs on or off.
