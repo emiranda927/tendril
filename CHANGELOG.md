@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.3 (2026-12-04)
+
+- Fixed: email addresses lost their dots. Gmail search returns addresses without dots, and Tendril saved them that way, so a new email to someone at a company address could go to the wrong mailbox. Tendril now saves only the real address from the email thread, and a new email can only use an address Tendril has checked or one you typed. Cards saved before this update get their real address about a minute after the Mac app starts.
+- Paid consulting requests from expert networks (a call, a screener, availability, a rate) now get a draft, even from a sender you haven't emailed before.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.7.2 (2026-12-04)
 
 - Fixed: email scans said "Drafting email" and then showed nothing. Most of those emails were skipped as "no reply needed" and hidden. Skipped emails now show under Handled, in "Emails Tendril didn’t draft", with the reason and a Draft it button.

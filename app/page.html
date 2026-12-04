@@ -654,7 +654,8 @@ async function sendEmail(c, texts, edited) {
   const replyAll = (c.cc || []).length > 0 || (c.to || []).length > 1;
   try {
     if (!mcp) throw { code: "server_not_connected" };
-    if (c.is_new) await mcp.callTool(GMAIL, "send_message", { to: c.to || [c.from_email], subject: c.subject || "Hello", body: texts[0] });
+    const real = a => [...cards.values()].find(x => x.from_real && gnorm(x.from_email) === gnorm(a))?.from_email || a;
+    if (c.is_new) await mcp.callTool(GMAIL, "send_message", { to: (c.to || [c.from_email]).map(real), subject: c.subject || "Hello", body: texts[0] });
     else await mcp.callTool(GMAIL, "reply", { messageId: c.message_id, body: texts[0], replyAll });
     await save(c.id, { status: "sent", sent_at: Date.now(), delivered: true });
     if (edited) db.collection("edits").add({ channel: "email", draft: c.draft || [], sent: texts, at: Date.now() }).catch(() => {});
@@ -1396,6 +1397,19 @@ async function myAddress() {
   if (addr) { settings = { ...settings, email_address: addr }; saveSettings(); }
   return addr || "";
 }
+function realAddr(key, msgs) {   // Gmail search drops the dots from addresses; get_thread keeps them. Match on the dotless key, return the real address
+  const k = gnorm(key);
+  for (const m of msgs || []) for (const a of [m.sender, ...(m.toRecipients || []), ...(m.ccRecipients || []), ...(m.addressDisplayNames || []).map(x => x.emailAddress)])
+    if (a && gnorm(a) === k) return a;
+  return "";
+}
+async function fixAddresses() {   // cards saved before 1.7.3 hold the dotless search address: look up the real one in the thread
+  for (const c of [...cards.values()].filter(c => isEmail(c) && !c.is_new && !c.from_real && c.thread_id && c.from_email).slice(0, 60)) {
+    let th; try { th = await gmail("get_thread", { threadId: c.thread_id, messageFormat: "METADATA_ONLY" }); } catch { continue; }
+    const a = realAddr(c.from_email, th.messages);
+    if (a) await save(c.id, { from_email: a, from_real: true }).catch(() => {});
+  }
+}
 async function sentTo() {   // everyone you emailed in the last year, without dots, like search returns them
   const out = new Set(); let pageToken;
   for (let p = 0; p < 4; p++) {
@@ -1448,14 +1462,15 @@ async function scanEmail(home) {
     const ctx = (full.messages || []).slice(-3).map(msg => ({ from: mine(msg.sender) ? "You" : (names[gnorm(msg.sender)] || msg.sender), me: mine(msg.sender),
       at: isoAt(msg.date), text: cleanEmail(msg.plaintextBody || msg.snippet || "").slice(0, 2500) }));
     const last = (full.messages || []).slice(-1)[0] || m;
-    const base = { kind: "reply", channel: "email", name: names[gnorm(m.sender)] || m.sender, from_email: m.sender, subject: last.subject || m.subject || "",
+    const from = realAddr(m.sender, full.messages);
+    const base = { kind: "reply", channel: "email", name: names[gnorm(m.sender)] || from || m.sender, from_email: from || m.sender, from_real: !!from, subject: last.subject || m.subject || "",
       thread_id: t.id, message_id: last.id || m.id, to: last.toRecipients || [], cc: (last.ccRecipients || []).filter(a => !mine(a)),
       view_url: t.viewUrl || last.viewUrl || "", context: ctx, audience: "email", created_at: Date.now(), updated_at: Date.now(), source: "scan now" };
     if (mine(last.sender)) {   // search sees only inbox mail, so it can miss that you replied last
       await ref.set({ ...base, status: "dismissed", reason: "You sent the last email in this thread.", draft: [], decided_at: Date.now() }); skipped++; continue;
     }
     const known = emailed ? emailed.has(gnorm(m.sender)) : null;
-    const w = { name: names[gnorm(m.sender)] || m.sender, subject: last.subject || m.subject || "", messages: ctx, known,
+    const w = { name: base.name, subject: last.subject || m.subject || "", messages: ctx, known,
       hours: Math.max(1, Math.round((Date.now() - new Date(m.date || last.date).getTime()) / 3600000)) };
     let d;
     try { d = await draftEmail(w, voice, examples); }
@@ -1489,7 +1504,7 @@ From: ${w.name}, waiting ${w.hours} h. ${w.known === false ? "They have never em
 ${JSON.stringify(w.messages, null, 1)}
 ${feedback ? `\nYour last draft scored low against their email voice. Fix this:\n${feedback}\n` : ""}
 Return only JSON:
-{"skip": true or false. Skip unless a reply is expected and worth their time. Skip: newsletters, automated mail, receipts, notifications, FYI or status updates, closing notes ("the project is closed", "no further action"), mass or templated mail, cold sales, recruiting and expert-network outreach. If the only reply would be a polite thank-you or acknowledgement, skip. From a sender they have never emailed, skip unless the email asks them something specific that matters to them.
+{"skip": true or false. Skip unless a reply is expected and worth their time. Skip: newsletters, automated mail, receipts, notifications, FYI or status updates, closing notes ("the project is closed", "no further action"), mass or templated mail, cold sales, job recruiting. If the only reply would be a polite thank-you or acknowledgement, skip. From a sender they have never emailed, skip unless the email asks them something specific that matters to them. Always draft paid consulting requests from expert networks (a call, a screener, availability, a rate), even from a new sender: they take this work.
  "skip_reason": "",
  "priority": 3 for family or anything with a date, 2 people they know, 1 everything else, 0 services,
  "note": "one plain sentence on what they asked, or empty",
@@ -1834,7 +1849,7 @@ function recipients(q) {
   q = q.trim().toLowerCase();
   const star = new Set(settings.starred.map(s => s.guid));
   const people = (directory?.people || []).map(p => ({ kind: "text", guid: p.guid, name: p.name, last: p.last, starred: star.has(p.guid) }));
-  const emails = [...new Map([...cards.values()].filter(c => isEmail(c) && c.from_email).map(c => [gnorm(c.from_email), { kind: "email", addr: c.from_email, name: c.name }])).values()];
+  const emails = [...new Map([...cards.values()].filter(c => isEmail(c) && c.from_email && (c.from_real || c.is_new)).map(c => [gnorm(c.from_email), { kind: "email", addr: c.from_email, name: c.name }])).values()];
   const hit = r => !q || r.name.toLowerCase().split(/[\s(),]+/).some(w => w.startsWith(q)) || r.name.toLowerCase().includes(q) || (r.addr || "").toLowerCase().includes(q);
   const list = [...people.filter(hit).sort((a, b) => (b.starred - a.starred) || (b.last - a.last)), ...emails.filter(hit)].slice(0, 5);
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(q) && !list.some(r => r.addr && gnorm(r.addr) === gnorm(q))) list.unshift({ kind: "email", addr: q, name: q });
@@ -2262,6 +2277,7 @@ async function startRelay() {
   isRelay = true;
   checkUpdate(); setInterval(checkUpdate, 6 * 3600000);
   importEmailEdits(); setInterval(importEmailEdits, 3600000);
+  setTimeout(() => fixAddresses().catch(() => {}), 40000);
   db.doc("meta/scan").onSnapshot(s => {   // a phone asked for a scan: this Mac runs it
     const d = s.data();
     if (d?.state === "requested" && !scanning) runQuickScan();
