@@ -1058,7 +1058,9 @@ function render() {
   const ae = document.activeElement;   // don't rebuild the search box while he types, or a picker while its menu is open
   if (tab === "ppl" && (ae?.id === "people-q" || (ae?.tagName === "SELECT" && $("view").contains(ae)))) return;
   const view = tab === "prom" ? [...deckView("promise"), ...handledView()] : tab === "ppl" ? peopleView() : tab === "set" ? settingsView() : deckView(kindOf(tab));
+  const keep = ae?.id && $("view").contains(ae) && ae.matches("textarea, input") ? { id: ae.id, a: ae.selectionStart, b: ae.selectionEnd, top: ae.scrollTop } : null;
   $("view").replaceChildren(...view.flat().filter(Boolean));
+  if (keep) { const el = $(keep.id); if (el && !el.disabled) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.a, keep.b); } catch {} el.scrollTop = keep.top; } }
   const last = [...cards.values()].reduce((m, c) => Math.max(m, c.created_at || 0), 0);
   $("foot").textContent = (last ? `Drafted ${fmtDay(last)}, ${fmtTime(last)}. ` : "") + "Nothing sends until you tap Send, and you get 5 seconds to undo."
     + (versionDoc?.installed ? ` Tendril ${versionDoc.installed}.` : "");
@@ -1098,6 +1100,7 @@ document.addEventListener("keydown", e => {
     const open = document.querySelector("details.more[open]"); if (open) { open.open = false; moreOpen = null; return; }
   }
   if (e.target.closest("textarea, input, select") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (Date.now() - lastTyped < 3000) return;   // focus slipped out of a text field mid-word: don't skip or send a card
   if (e.key === "?") { e.preventDefault(); showKeys(); return; }
   const kind = kindOf(tab); if (!kind) return;
   const list = deckFor(kind), c = cards.get(sel[tab]);
@@ -1110,7 +1113,13 @@ document.addEventListener("keydown", e => {
   else if (e.key === "s" || e.key === "S") skip(c);
   else if (e.key === "l" || e.key === "L") later(c, nextMorning(), "tomorrow at 8:00");
 });
-addEventListener("resize", () => { if (!editing.size) render(); });
+addEventListener("resize", () => { if (!quiet()) render(); });
+// background updates (database, timers) wait while a text field in the cards has focus, then catch up when it loses focus
+let stale = false, lastTyped = 0;
+const typingHere = () => { const ae = document.activeElement; return !!ae && $("view").contains(ae) && ae.matches("textarea, input:not([type=checkbox]):not([type=radio]):not([type=range])"); };
+function quiet() { const q = editing.size > 0 || typingHere(); if (q) stale = true; return q; }
+$("view").addEventListener("focusout", () => setTimeout(() => { if (stale && !quiet()) { stale = false; render(); } }, 0));
+document.addEventListener("input", e => { if (e.target.matches?.("textarea, input")) lastTyped = Date.now(); }, true);
 
 /* ---------- Mac extras ---------- */
 let trayShown = null;
@@ -1216,7 +1225,7 @@ async function runSendingCheck() {
       add(py.code === 0, "Python runs", `Can’t run ${PY}. In Claude Code, say: update Tendril.`);
       const chk = await run([base + "/install.py", "check"]);
       let fda = false; try { fda = JSON.parse(chk.out).full_disk_access; } catch {}
-      add(fda, "Tendril can read Messages", "Give Claude Full Disk Access in System Settings, then quit Claude and Tendril and open them again.",
+      add(fda, "Tendril can read Messages", "Give Tendril and Claude Full Disk Access in System Settings (Privacy & Security), then quit both and open them again.",
         h("button", { type: "button", class: "btn small", onclick: () => runCmd("/usr/bin/open", [SETTINGS_DISK]) }, "Open Full Disk Access"));
       const mc = await checkMessagesControl(false);
       add(mc.ok, "Tendril may control Messages", /-1743|not allowed|authoriz/i.test(mc.err)
@@ -1314,13 +1323,19 @@ async function runQuickScan() {
   if (!lease.acquired) return;
   scanning = true; render();
   const home = await desktop.os.homedir(), tmp = home + "/.tendril/data/tmp";
-  let added = 0, closed = 0;
+  let added = 0, closed = 0, textError = "";
   try {
     await setScan({ state: "running", started_at: Date.now(), progress: "Scanning…", error: null });
+    try {   // texts and email are separate: a Messages problem must not stop the email scan
     await desktop.fs.mkdir(tmp, { recursive: true });
     await desktop.fs.writeFile(tmp + "/settings.json", JSON.stringify(settings));
     const sc = await run([BASE + "/tendril/scan.py", "--days", "60", "--settings", tmp + "/settings.json"]);
     await desktop.fs.rm(tmp + "/settings.json", { force: true }).catch(() => {});
+    if (sc.code !== 0 || !sc.out.trim()) {
+      const why = (sc.err || "").trim().split("\n").pop() || `scan.py stopped with code ${sc.code}`;
+      throw new Error(/authorization denied|unable to open|operation not permitted/i.test(why)
+        ? "Tendril can’t read Messages. Give Tendril and Claude Full Disk Access in System Settings, then quit both and open them again" : why.slice(0, 160));
+    }
     const found = JSON.parse(sc.out);
     const waitingIds = new Set(found.waiting.map(w => w.id));
     // close what was answered in Messages, and learn from the person's own reply
@@ -1363,12 +1378,13 @@ async function runQuickScan() {
       added++;
     }
     added += await memoryCheckins(home).catch(() => 0);
+    } catch (e) { if (/wasn’t allowed/.test(e?.message || "")) throw e; textError = e?.message || "Tendril couldn’t read your texts"; }
     const em = await scanEmail(home).catch(e => ({ added: 0, closed: 0, error: e?.message || String(e) }));
     if (em.error) db.doc("meta/email").set({ error: `Email scan: ${em.error}`, at: Date.now() }).catch(() => {});
     added += em.added; closed += em.closed;
     const email_skipped = em.skipped || 0, email_failed = em.failed || 0;
-    await setScan({ state: "done", finished_at: Date.now(), added, closed, email_skipped, email_failed, progress: "", error: null, email_error: em.error || null });
-    toast(scanSummary({ added, closed, email_skipped, email_failed }), null, em.error ? `Email skipped: ${em.error}` : undefined);
+    await setScan({ state: "done", finished_at: Date.now(), added, closed, email_skipped, email_failed, progress: "", error: null, text_error: textError || null, email_error: em.error || null });
+    toast(scanSummary({ added, closed, email_skipped, email_failed }), null, [textError && `Texts skipped: ${textError}.`, em.error && `Email skipped: ${em.error}.`].filter(Boolean).join(" ") || undefined);
   } catch (e) {
     await setScan({ state: "done", finished_at: Date.now(), added, closed, progress: "", error: (e?.message || "Tendril hit an unexpected error. Try again in a minute").slice(0, 120) });
     notice(`Scan didn’t finish: ${e?.message || "Tendril hit an unexpected error"}. Try again in a minute, or wait for the next scheduled run.`, "warn");
@@ -2326,23 +2342,23 @@ else {
         Object.assign(c, { status: "failed", error: "Gmail didn’t confirm. Check your Sent folder before sending again." });
       cards.set(d.id, c);
     }
-    if (!editing.size) render();
+    if (!quiet()) render();
     maybeNotify();
   }, () => { clearTimeout(slow); notice("Your cards stopped loading. Reload the page.", "warn"); });
   db.doc("settings/main").onSnapshot(s => {
     const d = s.data() || {};
     settings = { ...d, starred: [...(d.starred || [])], muted: [...(d.muted || [])] };
-    if (!editing.size) render();
+    if (!quiet()) render();
   }, () => {});
-  db.doc("relay/status").onSnapshot(s => { relayDoc = s.data() || null; if (!editing.size) render(); }, () => {});
-  db.doc("directory/people").onSnapshot(s => { directory = s.data() || null; if (!editing.size) render(); }, () => {});
-  db.doc("me/main").onSnapshot(s => { meDoc = s.data() || null; if (!editing.size) render(); }, () => {});
-  db.collection("memory").onSnapshot(s => { memory = new Map(s.docs.map(d => [d.data().guid, d.data()])); if (!editing.size) render(); }, () => {});
-  db.doc("meta/version").onSnapshot(s => { versionDoc = s.data() || null; if (!editing.size) render(); }, () => {});
+  db.doc("relay/status").onSnapshot(s => { relayDoc = s.data() || null; if (!quiet()) render(); }, () => {});
+  db.doc("directory/people").onSnapshot(s => { directory = s.data() || null; if (!quiet()) render(); }, () => {});
+  db.doc("me/main").onSnapshot(s => { meDoc = s.data() || null; if (!quiet()) render(); }, () => {});
+  db.collection("memory").onSnapshot(s => { memory = new Map(s.docs.map(d => [d.data().guid, d.data()])); if (!quiet()) render(); }, () => {});
+  db.doc("meta/version").onSnapshot(s => { versionDoc = s.data() || null; if (!quiet()) render(); }, () => {});
   db.doc("meta/scan").onSnapshot(s => {
     const prev = scanDoc; scanDoc = s.data() || null;
     if (prev?.state && prev.state !== "done" && scanDoc?.state === "done" && !isRelay) toast(scanSummary(scanDoc));
-    if (!editing.size) render();
+    if (!quiet()) render();
   }, () => {});
   $("scan-btn").addEventListener("click", scanNow);
   $("compose-btn").addEventListener("click", () => openCompose());
@@ -2361,6 +2377,6 @@ else {
     notice("Install the Mac app once so your Send taps go out through Messages.", "",
       h("button", { type: "button", class: "btn small primary", onclick: () => desktop.install.request().catch(() => {}) }, "Install the Mac app"));
   }
-  setInterval(() => { if (!editing.size && !document.querySelector("details.more[open]")) render(); }, 60000);
+  setInterval(() => { if (!quiet() && !document.querySelector("details.more[open]")) render(); }, 60000);
 }
 </script>

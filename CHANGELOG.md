@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.4 (2026-12-08)
+
+- Fixed: typing in the Ask Claude box could lose focus mid-word. Each new card, scan update or version check redrew the cards, and only the draft editor was protected. Your next key then went to the app, so S skipped the card. Updates now wait while you type in any box, and a redraw keeps your cursor where it was.
+- Shortcut keys (Enter, E, S, L) do nothing for 3 seconds after you type in a box, so a stray key can't send or skip a card.
+- Fixed (#1): when Tendril couldn't read Messages, the scan stopped before it checked email. Texts and email are now separate: email still scans, and the scan names the real problem.
+- When the Mac app can't read Messages, the scan says so and tells you to give Tendril and Claude Full Disk Access. Before, it said "Unexpected end of JSON input". The Settings hint now names both apps.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.7.3 (2026-12-04)
 
 - Fixed: email addresses lost their dots. Gmail search returns addresses without dots, and Tendril saved them that way, so a new email to someone at a company address could go to the wrong mailbox. Tendril now saves only the real address from the email thread, and a new email can only use an address Tendril has checked or one you typed. Cards saved before this update get their real address about a minute after the Mac app starts.
