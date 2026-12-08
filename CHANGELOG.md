@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.1 (2026-12-08)
+
+- Fixed: dictation recorded nothing in the Mac app. The window can't reach the microphone, so Tendril recorded with ffmpeg, which it started itself. macOS checks a program Tendril starts against Tendril's own microphone permission, which Tendril can't hold, so ffmpeg got no sound and the file stayed empty. Then Whisper read the empty file and Tendril said it "didn't hear any words".
+  - ffmpeg now runs as its own background job (launchd), so macOS checks ffmpeg's own microphone permission. The first time, macOS may ask whether ffmpeg can use the microphone.
+  - The level bars now move with ffmpeg too. They pulse grey until the first sound arrives, about half a second.
+  - If no sound arrives, Tendril says so and names the setting to turn on (Privacy & Security, Microphone, ffmpeg). It no longer says "didn't hear any words" for an empty recording.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.8.0 (2026-12-08)
 
 - Dictation rebuilt on the pipeline of [Handy](https://github.com/cjpais/Handy). Before, Tendril recorded with ffmpeg as a separate program, which macOS can deny the microphone, and Whisper turned silence or room noise into made-up words such as "You" or "Bad music".
