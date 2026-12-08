@@ -449,6 +449,12 @@
   .mic.rec { background: var(--danger); color: #fff; animation: micpulse 1.2s ease-in-out infinite; }
   @keyframes micpulse { 50% { box-shadow: 0 0 0 8px var(--danger-bg); } }
   @media (prefers-reduced-motion: reduce) { .mic.rec { animation: none; } }
+  .mic-status { display: flex; align-items: center; gap: 10px; }
+  .lvl { display: inline-flex; align-items: center; gap: 3px; height: 18px; flex: none; }
+  .lvl i { display: block; width: 4px; height: 3px; border-radius: 2px; background: var(--danger); transition: height 60ms linear; }
+  .lvl.arming i { background: var(--fg-2); opacity: .45; animation: arming .9s ease-in-out infinite; }
+  @keyframes arming { 0%, 100% { height: 3px; } 50% { height: 9px; } }
+  @media (prefers-reduced-motion: reduce) { .lvl.arming i { animation: none; } .lvl i { transition: none; } }
   .mine-row { position: relative; } .mine-row textarea { padding-right: 60px; }
   .your-turn { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--them); }
   .your-turn p { margin: 0; flex: 1; font-size: 14px; color: var(--fg); } .your-turn b { font-weight: 600; }
@@ -1093,6 +1099,7 @@ function showKeys() {
   s.onclick = e => { if (e.target === s) s.hidden = true; };
 }
 document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && micOn) { e.preventDefault(); stopDictation(true, micOn); return; }
   if ((e.metaKey || e.ctrlKey) && (e.key === "n" || e.key === "N") && db) { e.preventDefault(); openCompose(); return; }
   if (compose?.open) { if (e.key === "Escape") { e.preventDefault(); closeCompose(); } return; }
   if (e.key === "Escape") {
@@ -1569,7 +1576,8 @@ function mineBox(c, a) {   // Your turn: one true thing about your life for this
     h("label", { class: "hint", for: "ask-" + c.id }, c.your_turn),
     h("div", { class: "mine-row" }, ta, isRelay && dictTools?.ok && h("button", { type: "button", class: "mic" + (a.rec ? " rec" : ""), disabled: !!(a.busy || a.transcribing),
       "aria-label": a.rec ? "Stop and turn into text" : "Dictate", "aria-pressed": String(!!a.rec), onclick: () => toggleMic(mic) }, icon(a.rec ? "stop" : "mic"))),
-    h("p", { class: "hint" }, a.transcribing ? "Turning that into text…" : "Tendril keeps this for replies to the people you tell. Change who hears it in Settings, About you."),
+    (a.rec || a.transcribing) ? h("p", { class: "hint mic-status", role: "status" }, a.rec && micBars(a), micStatus(a))
+      : h("p", { class: "hint" }, "Tendril keeps this for replies to the people you tell. Change who hears it in Settings, About you."),
     a.err && h("p", { class: "hint err", role: "alert" }, a.err),
     h("div", { class: "actions" },
       h("button", { id: "mine-go-" + c.id, class: "btn primary", type: "button", disabled: !!(a.busy || a.rec || a.transcribing) || !String(a.hint || "").trim(), onclick: () => askClaude(c) }, a.busy ? "Redrafting…" : "Add to the reply"),
@@ -1914,7 +1922,7 @@ function paintCompose() {
       c.last.map(m => h("span", { class: "lx" + (m.me ? " me" : "") }, m.text))),
     h("label", { class: "cs-label", for: "cw-what" }, "What should it say?"),
     h("div", { class: "what-wrap" + (mic ? " has-mic" : "") }, what, mic),
-    (c.rec || c.transcribing) && h("p", { class: "hint", role: "status" }, c.rec ? "Listening. Tap the button again when you’re done." : "Turning that into text…"),
+    (c.rec || c.transcribing) && h("p", { class: "hint mic-status", role: "status" }, c.rec && micBars(c), micStatus(c)),
     h("div", { class: "quick" }, QUICK.map(([l, starter]) => h("button", { type: "button", disabled: c.busy, onclick: () => {
       c.what = c.what.trim() ? `${starter.replace(/[: ]+$/, "")}: ${c.what.trim()}` : starter; keepCompose(); paintCompose();
       const t = $("cw-what"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } } }, l))),
@@ -2053,31 +2061,102 @@ async function composeDraft(c, hint) {
   return { draft, score, note, audience, why: whyOf(r, b), context: messages.slice(-6), ...(email ? { subject: String(r?.subject || c.subject || "").trim() || "Hello" } : {}) };
 }
 const composeMic = () => ({ st: compose, paint: paintCompose, put: t => { compose.what = (compose.what.trim() ? compose.what.trim() + " " : "") + t; keepCompose(); } });
+/* Dictation, after Handy (github.com/cjpais/Handy): capture 16 kHz mono in this window, 9 level bars while you speak,
+   then Silero voice detection and Whisper on the Mac (dictate.py). ffmpeg is only the fallback recorder. */
+const MIC_MAX_S = 120;
+let micOn = null;   // the box that is recording, so Esc can cancel it
 async function toggleMic(m = composeMic()) {
-  const c = m.st, paintCompose = m.paint; if (!c || c.transcribing) return;
+  const c = m.st; if (!c || c.transcribing) return;
   if (c.rec) return stopDictation(false, m);
-  const tmp = (await desktop.os.homedir()) + "/.tendril/data/tmp";
+  micOn = m;
+  c.err = ""; c.rec = { arming: true, t0: Date.now() }; m.paint();
+  let rec;
+  try { rec = await webMic(); }
+  catch (e) {   // the window has no microphone: record with ffmpeg instead
+    if (!dictTools?.ffmpeg) { c.rec = null; micOn = null; c.err = micError(e?.name || e?.message || ""); m.paint(); return; }
+    rec = await ffmpegMic();
+  }
+  if (!c.rec?.arming) { rec.stream?.getTracks().forEach(t => t.stop()); rec.ctx?.close(); rec.p?.kill("SIGINT").catch(() => {}); return; }
+  c.rec = { ...rec, t0: Date.now() };
+  c.rec.timer = setTimeout(() => { if (c.rec) stopDictation(false, m); }, MIC_MAX_S * 1000);
+  m.paint(); micLevels(c);
+}
+async function webMic() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+  const ctx = new AudioContext({ sampleRate: 16000 });   // the browser resamples to Whisper's rate
+  const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(), proc = ctx.createScriptProcessor(4096, 1, 1);
+  an.fftSize = 512; an.smoothingTimeConstant = 0;
+  const chunks = []; let peak = 0;
+  proc.onaudioprocess = e => { const d = new Float32Array(e.inputBuffer.getChannelData(0)); chunks.push(d); for (const v of d) if (Math.abs(v) > peak) peak = Math.abs(v); };
+  src.connect(an); src.connect(proc); proc.connect(ctx.destination);
+  return { kind: "web", stream, ctx, an, chunks, peak: () => peak, bands: new Array(9).fill(0) };
+}
+async function ffmpegMic() {
+  const tmp = (await desktop.os.homedir()) + "/.tendril/data/tmp", wav = tmp + "/dictate.wav";
   await desktop.fs.mkdir(tmp, { recursive: true }).catch(() => {});
-  const wav = tmp + "/dictate.wav";
-  const p = desktop.childProcess.spawn(dictTools.ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-f", "avfoundation", "-i", ":default", "-ac", "1", "-ar", "16000", "-t", "120", wav]);
+  const p = desktop.childProcess.spawn(dictTools.ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-f", "avfoundation", "-i", ":default", "-ac", "1", "-ar", "16000", "-t", String(MIC_MAX_S), wav]);
   let err = ""; p.stderr.on("data", d => { err += d; });
-  c.rec = { p, wav, done: new Promise(res => { p.on("close", code => res({ code, err })); p.on("error", e => res({ code: -1, err: e.message })); }) };
-  c.err = ""; paintCompose();
+  return { kind: "ffmpeg", p, wav, done: new Promise(res => { p.on("close", code => res({ code, err })); p.on("error", e => res({ code: -1, err: e.message })); }) };
+}
+function micLevels(c) {   // Handy's visualizer: 400 to 4000 Hz in bands, -68 to -30 dB, eased; drawn straight into the bars
+  const r = c.rec; if (!r || r.kind !== "web") return;
+  const bins = new Float32Array(r.an.frequencyBinCount), hz = 16000 / r.an.fftSize;
+  r.an.getFloatFrequencyData(bins);
+  for (let b = 0; b < 9; b++) {
+    const lo = 400 + 3600 * (b / 9) ** 2, hi = 400 + 3600 * ((b + 1) / 9) ** 2;
+    let sum = 0, n = 0; for (let k = Math.floor(lo / hz); k <= Math.ceil(hi / hz) && k < bins.length; k++) { sum += bins[k]; n++; }
+    const db = n ? sum / n : -100, v = Math.min(1, Math.max(0, (db + 68) / 38) * 1.3) ** 0.7;
+    r.bands[b] = r.bands[b] * 0.7 + v * 0.3;
+  }
+  document.querySelectorAll(".lvl").forEach(el => el.querySelectorAll("i").forEach((bar, b) => { bar.style.height = Math.max(3, Math.min(18, 3 + r.bands[b] ** 0.7 * 15)) + "px"; }));
+  r.raf = requestAnimationFrame(() => micLevels(c));
+}
+const micBars = c => h("span", { class: "lvl" + (c.rec?.arming ? " arming" : ""), "aria-hidden": "true" }, Array.from({ length: 9 }, () => h("i")));
+const micStatus = c => c.rec?.arming ? "Starting the microphone…" : c.rec ? "Listening. Tap the button again when you’re done, or press Esc to cancel." : c.transcribing ? "Turning that into text…" : "";
+function micError(why) {
+  return /NotAllowed|Permission|denied|not authorized/i.test(why) ? "Tendril can’t use the microphone. In System Settings, Privacy & Security, Microphone, turn on Tendril and Claude, then try again."
+    : /NotFound|no device|Overconstrained/i.test(why) ? "No microphone found. Connect one, or pick an input in System Settings, Sound." : "The microphone didn’t start. Try again, or type it.";
+}
+function wavBytes(chunks) {   // 16-bit PCM, mono, 16 kHz, like Handy's audio/utils.rs
+  const n = chunks.reduce((a, c) => a + c.length, 0), buf = new DataView(new ArrayBuffer(44 + n * 2));
+  const str = (o, t) => [...t].forEach((ch, i) => buf.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, "RIFF"); buf.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); buf.setUint32(16, 16, true); buf.setUint16(20, 1, true); buf.setUint16(22, 1, true);
+  buf.setUint32(24, 16000, true); buf.setUint32(28, 32000, true); buf.setUint16(32, 2, true); buf.setUint16(34, 16, true); str(36, "data"); buf.setUint32(40, n * 2, true);
+  let o = 44; for (const ch of chunks) for (const v of ch) { buf.setInt16(o, Math.max(-1, Math.min(1, v)) * 32767, true); o += 2; }
+  return new Uint8Array(buf.buffer);
 }
 async function stopDictation(discard, m = composeMic()) {
-  const c = m.st, r = c?.rec, paintCompose = m.paint; if (!r) return;
-  c.rec = null; c.transcribing = !discard; paintCompose();
-  await r.p.kill("SIGINT").catch(() => {});
-  const { err } = await within(r.done, 10000, "Recording").catch(() => ({ err: "" }));
-  if (discard) { desktop.fs.rm(r.wav, { force: true }).catch(() => {}); return; }
-  const t = await run([BASE + "/tendril/dictate.py", "transcribe", r.wav]);
-  desktop.fs.rm(r.wav, { force: true }).catch(() => {});
+  const c = m?.st, r = c?.rec; if (!r) return;
+  if (r.arming) { c.rec = null; micOn = null; m.paint(); return; }   // cancelled while the microphone was still starting
+  clearTimeout(r.timer); cancelAnimationFrame(r.raf); micOn = null;
+  c.rec = null; c.transcribing = !discard; m.paint();
+  let wav = r.wav, err = "", silent = false;
+  if (r.kind === "web") {
+    r.stream.getTracks().forEach(t => t.stop()); await r.ctx.close().catch(() => {});
+    silent = r.peak() < 0.0005;   // Handy's MicrophoneSilent: a muted mic or the wrong input sends zeros
+    if (!discard && !silent) {
+      wav = (await desktop.os.homedir()) + "/.tendril/data/tmp/dictate.wav";
+      await desktop.fs.mkdir(wav.replace(/\/[^/]+$/, ""), { recursive: true }).catch(() => {});
+      await desktop.fs.writeFile(wav, wavBytes(r.chunks));
+    }
+  } else {
+    await r.p.kill("SIGINT").catch(() => {});
+    ({ err } = await within(r.done, 10000, "Recording").catch(() => ({ err: "" })));
+  }
+  if (discard || silent) {
+    if (wav) desktop.fs.rm(wav, { force: true }).catch(() => {});
+    c.transcribing = false;
+    if (silent) c.err = "Your microphone sent only silence. Check the input in System Settings, Sound, then try again.";
+    m.paint(); return;
+  }
+  const t = await run([BASE + "/tendril/dictate.py", "transcribe", wav]);
+  desktop.fs.rm(wav, { force: true }).catch(() => {});
   c.transcribing = false;
   if (t.code === 0 && t.out.trim()) m.put(t.out.trim());
-  else c.err = /permission|not authorized|Input\/output|denied/i.test(err + t.err)
-    ? "The microphone didn’t record. In System Settings, Privacy & Security, Microphone, turn on Claude, then try again."
-    : "Couldn’t turn that into text. Try again, or type it.";
-  paintCompose();
+  else if (t.code === 0) c.err = "Tendril didn’t hear any words. Try again a little closer to the microphone.";
+  else c.err = /permission|not authorized|Input\/output|denied/i.test(err + t.err) ? micError("denied")
+    : `Couldn’t turn that into text: ${(t.err || "").trim().split("\n").pop().slice(0, 120) || "Whisper stopped"}. Try again, or type it.`;
+  m.paint();
 }
 
 /* ---------- texting voice trainer: reads six months of your sent texts on this Mac ---------- */

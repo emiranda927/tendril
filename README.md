@@ -17,7 +17,7 @@ Keep your people close. Tendril finds the texts you haven't answered, drafts eac
 - A Mac with Messages signed in to your Apple ID.
 - The [Claude desktop app](https://claude.ai/download) with a paid plan, which includes Claude Code.
 - About 20 minutes once.
-- Optional, for dictation: `brew install ffmpeg whisper-cpp` and a whisper.cpp model such as `ggml-large-v3-turbo.bin` in `~/.cache/whisper-models/`. Speech is turned into text on your Mac; nothing is uploaded.
+- Optional, for dictation: `brew install whisper-cpp`, a whisper.cpp model such as `ggml-large-v3-turbo.bin` and the Silero voice detector `ggml-silero-v5.1.2.bin`, both in `~/.cache/whisper-models/`. The pipeline follows [Handy](https://github.com/cjpais/Handy). Speech is turned into text on your Mac; nothing is uploaded.
 
 ## Install
 

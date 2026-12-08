@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.0 (2026-12-08)
+
+- Dictation rebuilt on the pipeline of [Handy](https://github.com/cjpais/Handy). Before, Tendril recorded with ffmpeg as a separate program, which macOS can deny the microphone, and Whisper turned silence or room noise into made-up words such as "You" or "Bad music".
+  - The app records in its own window at 16 kHz mono. ffmpeg is only used if the window can't reach the microphone.
+  - Nine level bars move while you speak, as in Handy, so you can see that the microphone hears you. Esc cancels.
+  - If the microphone sends only silence, Tendril says so and doesn't run Whisper.
+  - With the Silero voice detector installed, Whisper only reads the parts where someone speaks.
+  - Handy's clean-up: filler words (um, uh) and a word repeated three times are removed, and sound tags such as [BLANK_AUDIO] are dropped.
+  - Errors say what went wrong: no microphone, no permission, or no words heard.
+
+Update steps: publish the app (UPDATE.md step 5). Run `python3 ~/.tendril/repo/tendril/dictate.py check`. If `vad` is empty, offer to download `ggml-silero-v5.1.2.bin` (under 1 MB) from huggingface.co/ggml-org/whisper-vad into `~/.cache/whisper-models/`, only with their yes.
+
 ## 1.7.4 (2026-12-08)
 
 - Fixed: typing in the Ask Claude box could lose focus mid-word. Each new card, scan update or version check redrew the cards, and only the draft editor was protected. Your next key then went to the app, so S skipped the card. Updates now wait while you type in any box, and a redraw keeps your cursor where it was.
