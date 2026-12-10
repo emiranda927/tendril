@@ -9,7 +9,7 @@ Usage: memory.py build <guid> [--name NAME] [--full]   read new messages (all of
        memory.py stats <guid>                            rhythm and style numbers, no AI
        memory.py brief <guid> [--topic TEXT]             the few pieces a draft should use, as JSON {text, items}
        memory.py summary <guid>                          the file without quotes, for the app's review page
-       memory.py due                                     open threads whose follow-up day has come, all people
+       memory.py due                                     follow-ups to draft now: open threads whose day came in the last 5 days, newest first
        memory.py mark <guid> <item id> wrong|stale|hide|show
        memory.py delete <guid>                           remove the file (on unstar)
 """
@@ -394,17 +394,24 @@ def summary(guid):
             "care": {"love": p["care"]["love"], "weighs": p["care"]["weighs"], "thanked": p["care"]["thanked"]}}
 
 
+FOLLOW_DAYS = 5
+
+
 def due():
+    """Newest first. One id per occasion, so the next round of an interview gets its own card."""
     out, today = [], date.today().isoformat()
-    oldest = date.fromordinal(date.today().toordinal() - 14).isoformat()   # never a check-in about something from weeks ago
+    oldest = date.fromordinal(date.today().toordinal() - FOLLOW_DAYS).isoformat()   # later than this, "how did it go?" reads as an afterthought
     for fn in sorted(os.listdir(PEOPLE)) if os.path.isdir(PEOPLE) else []:
         if not fn.endswith(".json") or fn.endswith("progress.json"):
             continue
         p = C.load_json(os.path.join(PEOPLE, fn), {})
         for t in p.get("threads", []):
-            if t["status"] == "open" and oldest <= t.get("next_touch", "") <= today and usable(p, t) and p["marks"].get(t["id"]) != "hide":
-                out.append({"guid": p["guid"], "name": p["name"], "thread": t["id"], "title": t["title"], "why": t.get("why", ""), "next_touch": t["next_touch"]})
-    return out
+            how = p["marks"].get(t["id"])
+            if t["status"] != "open" or not oldest <= t.get("next_touch", "") <= today or not usable(p, t) or how == "hide" or (t.get("sensitive") and how != "show"):
+                continue
+            out.append({"id": f"t-{re.sub(r'[^A-Za-z0-9_.~:@+-]', '_', p['guid'])}-{t['id']}-{t['next_touch']}", "guid": p["guid"], "name": p["name"],
+                        "thread": t["id"], "title": t["title"], "why": t.get("why", ""), "next_touch": t["next_touch"]})
+    return sorted(out, key=lambda t: t["next_touch"], reverse=True)
 
 
 def mark(guid, item, how):
@@ -440,6 +447,20 @@ def selftest():
     assert similar("Robin moved to Cambridge around July 1, 2024", "Robin moved to Cambridge/Boston, arriving July 1, 2024")
     assert not similar("Partner is Jordan", "Works at a design studio in Denver")
     assert status({"status": "open", "last_mention": "2020-01-01", "next_touch": ""}) == "quiet"
+    global PEOPLE
+    import tempfile
+    real, ago = PEOPLE, lambda n: date.fromordinal(date.today().toordinal() - n).isoformat()
+    with tempfile.TemporaryDirectory() as PEOPLE:
+        p = new_person("any;-;+1555", "Sam")
+        p["threads"] = [{"id": i, "title": i, "status": "open", "next_touch": d, "sensitive": sens} for i, d, sens in [
+            ("older", ago(2), False), ("today", ago(0), False), ("tomorrow", ago(-1), False), ("late", ago(6), False),
+            ("private", ago(0), True), ("allowed", ago(1), True), ("hidden", ago(0), False)]]
+        p["marks"] = {"allowed": "show", "hidden": "hide"}
+        save(p)
+        got = due()
+    PEOPLE = real
+    assert [t["thread"] for t in got] == ["today", "allowed", "older"], got
+    assert got[0]["id"] == f"t-any_-_+1555-today-{ago(0)}", got[0]["id"]
     print("memory ok")
 
 

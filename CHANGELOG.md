@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.2 (2026-12-10)
+
+Follow-ups (the check-ins that ask how an interview or a trip went) are now reliable:
+
+- Fixed: Scan now looked only at the first three follow-ups due, so others could be missed.
+- Fixed: each chapter got one follow-up. Now each date gets its own, such as the next round of an interview.
+- Fixed: chapters marked sensitive got a follow-up draft. They now stay out unless you tap Allow on that person's page.
+- Before drafting, Tendril rereads the chat. It skips the follow-up when the event is yours or shared, was cancelled or moved, or you two already talked about it.
+- Tendril drafts a follow-up within 5 days of its date. A card you leave for 7 days closes by itself, and so does one whose chapter is over.
+- Fixed: a scheduled run could close a follow-up you hadn't sent yet.
+- If Claude can't draft a follow-up, the card still shows, so you can try again. The list no longer shows "undefined wk".
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.8.1 (2026-12-08)
 
 - Fixed: dictation recorded nothing in the Mac app. The window can't reach the microphone, so Tendril recorded with ffmpeg, which it started itself. macOS checks a program Tendril starts against Tendril's own microphone permission, which Tendril can't hold, so ffmpeg got no sound and the file stayed empty. Then Whisper read the empty file and Tendril said it "didn't hear any words".
