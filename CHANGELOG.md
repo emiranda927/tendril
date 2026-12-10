@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.3 (2026-12-10)
+
+- A follow-up card now shows the message that told you about it, such as "My interview is tomorrow", with who said it and when. Claude picks the message and Tendril shows it word for word. If no message makes sense on its own, the card leaves it out.
+
+Update steps: publish the app (UPDATE.md step 5).
+
 ## 1.8.2 (2026-12-10)
 
 Follow-ups (the check-ins that ask how an interview or a trip went) are now reliable:

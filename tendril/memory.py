@@ -397,9 +397,24 @@ def summary(guid):
 FOLLOW_DAYS = 5
 
 
+def said(evidence, db):
+    """Their own messages behind a chapter, word for word. The stored quotes are cut short and don't say who wrote them."""
+    out = []
+    for e in evidence:
+        row = db.execute("select is_from_me, text, attributedBody, date from message where ROWID = ?", [e["msg"]]).fetchone()
+        text = row and not row[0] and (row[1] or C.decode_body(row[2]) or "").replace("\ufffc", "").strip()
+        if text:
+            out.append({"i": e["msg"], "at": day(row[3]).strftime("%Y-%m-%d"), "text": text if len(text) <= 300 else text[:299] + "…", **({"group": True} if e.get("group") else {})})
+    return out
+
+
 def due():
     """Newest first. One id per occasion, so the next round of an interview gets its own card."""
     out, today = [], date.today().isoformat()
+    try:
+        db = C.chat_db()
+    except (Exception, SystemExit):
+        db = None   # no access to Messages: follow-ups still work, without the quote
     oldest = date.fromordinal(date.today().toordinal() - FOLLOW_DAYS).isoformat()   # later than this, "how did it go?" reads as an afterthought
     for fn in sorted(os.listdir(PEOPLE)) if os.path.isdir(PEOPLE) else []:
         if not fn.endswith(".json") or fn.endswith("progress.json"):
@@ -410,7 +425,8 @@ def due():
             if t["status"] != "open" or not oldest <= t.get("next_touch", "") <= today or not usable(p, t) or how == "hide" or (t.get("sensitive") and how != "show"):
                 continue
             out.append({"id": f"t-{re.sub(r'[^A-Za-z0-9_.~:@+-]', '_', p['guid'])}-{t['id']}-{t['next_touch']}", "guid": p["guid"], "name": p["name"],
-                        "thread": t["id"], "title": t["title"], "why": t.get("why", ""), "next_touch": t["next_touch"]})
+                        "thread": t["id"], "title": t["title"], "why": t.get("why", ""), "next_touch": t["next_touch"],
+                        "said": said(t.get("evidence", []), db) if db else []})
     return sorted(out, key=lambda t: t["next_touch"], reverse=True)
 
 
@@ -459,6 +475,12 @@ def selftest():
         save(p)
         got = due()
     PEOPLE = real
+    import sqlite3
+    db = sqlite3.connect(":memory:")
+    db.execute("create table message (is_from_me, text, attributedBody, date)")
+    db.executemany("insert into message values (?, ?, null, 7e17)", [(0, "my interview is tomorrow"), (1, "good luck!"), (0, "see you all there")])
+    got_said = said([{"msg": 1}, {"msg": 2}, {"msg": 3, "group": True}, {"msg": 99}], db)
+    assert [(x["i"], x["text"], x.get("group")) for x in got_said] == [(1, "my interview is tomorrow", None), (3, "see you all there", True)], got_said
     assert [t["thread"] for t in got] == ["today", "allowed", "older"], got
     assert got[0]["id"] == f"t-any_-_+1555-today-{ago(0)}", got[0]["id"]
     print("memory ok")
